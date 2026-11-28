@@ -1,1015 +1,1636 @@
 --[[
-  Slourite Packet
-  Purple UI · solid title · small panel
-  Instant stop · soft reconnect on disable
-
-  + LPH anti-tamper stubs
-  + Anti-GUI-copier (ghost name · Archivable=false · namecall hook · hidden root)
+Leaked by /printed
 ]]
 
--- =====================================================================
--- (1) LPH / LUARMOR ANTI-TAMPER STUBS (polsec / Luraph safe)
--- Same style as fixed SlouriteHub — no macro aliases.
--- =====================================================================
-pcall(function()
-	if rawget(_G, "LPH_OBFUSCATED") then
-		return
-	end
-	local function _pass(x)
-		return x
-	end
-	local function _passFn(f)
-		return f
-	end
-	if type(rawget(_G, "LPH_ENCNUM")) ~= "function" then
-		rawset(_G, "LPH_ENCNUM", function(n) return n end)
-	end
-	if type(rawget(_G, "LPH_NUMENC")) ~= "function" then
-		rawset(_G, "LPH_NUMENC", function(n) return n end)
-	end
-	if type(rawget(_G, "LPH_ENCSTR")) ~= "function" then
-		rawset(_G, "LPH_ENCSTR", function(s) return s end)
-	end
-	if type(rawget(_G, "LPH_STRENC")) ~= "function" then
-		rawset(_G, "LPH_STRENC", function(s) return s end)
-	end
-	if type(rawget(_G, "LPH_ENCFUNC")) ~= "function" then
-		rawset(_G, "LPH_ENCFUNC", function(f) return f end)
-	end
-	if type(rawget(_G, "LPH_FUNCENC")) ~= "function" then
-		rawset(_G, "LPH_FUNCENC", function(f) return f end)
-	end
-	if type(rawget(_G, "LPH_JIT")) ~= "function" then
-		rawset(_G, "LPH_JIT", _passFn)
-	end
-	if type(rawget(_G, "LPH_JIT_MAX")) ~= "function" then
-		rawset(_G, "LPH_JIT_MAX", _passFn)
-	end
-	if type(rawget(_G, "LPH_NO_VIRTUALIZE")) ~= "function" then
-		rawset(_G, "LPH_NO_VIRTUALIZE", _passFn)
-	end
-	if type(rawget(_G, "LPH_NO_UPVALUES")) ~= "function" then
-		rawset(_G, "LPH_NO_UPVALUES", _passFn)
-	end
-	if type(rawget(_G, "LPH_CRASH")) ~= "function" then
-		rawset(_G, "LPH_CRASH", function() return nil end)
-	end
-end)
+local runtimeState = {}
 
-pcall(function()
-	if type(rawget(_G, "LRM_INIT_SCRIPT")) ~= "function" then
-		rawset(_G, "LRM_INIT_SCRIPT", function(f)
-			if type(f) == "function" then return f() end
-		end)
-	end
-end)
+local function createGeneralizedIterator(iteratorFunction, iteratorState, iteratorControl)
+    if type(iteratorFunction) ~= "function" then
+        local mt = getmetatable(iteratorFunction)
 
-pcall(function()
-	if getgenv then getgenv().__SLPACKET_LUARMOR = true end
-end)
+        if type(mt) == "table" and mt.__iter then
+            iteratorFunction, iteratorState, iteratorControl = mt.__iter(iteratorFunction)
+        elseif type(iteratorFunction) == "table" then
+            iteratorFunction, iteratorState, iteratorControl = next, iteratorFunction, nil
+        end
+    end
 
--- =====================================================================
--- (2) IMPORTS
--- =====================================================================
-local UIS = game:GetService("UserInputService")
-local HttpService = game:GetService("HttpService")
+    return function()
+        local iterationResults = table.pack(iteratorFunction(iteratorState, iteratorControl))
+
+        if iterationResults[1] == nil then
+            return false
+        end
+
+        iteratorControl = iterationResults[1]
+
+        return true, table.unpack(iterationResults, 1, iterationResults.n)
+    end
+end
+
+runtimeState.ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
-local RS = game:GetService("ReplicatedStorage")
-local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
-local Stats = game:GetService("Stats")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+runtimeState.StarterGui = game:GetService("StarterGui")
+local LocalPlayer = Players.LocalPlayer
 
-local LP = Players.LocalPlayer
-local playerGui = LP:WaitForChild("PlayerGui", 10)
+runtimeState.ReplicatedStorage:WaitForChild("Packages")
 
-local CONFIG_FILE = "SlouritePacket_Config.json"
+runtimeState.Datas = runtimeState.ReplicatedStorage:WaitForChild("Datas")
+runtimeState.Shared = runtimeState.ReplicatedStorage:WaitForChild("Shared")
+runtimeState.Utils = runtimeState.ReplicatedStorage:WaitForChild("Utils")
+runtimeState.Animals = require(runtimeState.Datas:WaitForChild("Animals"))
 
-local config = {
-	keybindKb = "G",
-	keybindGp = "ButtonR2",
-	power = 8000,
-	posX = nil,
-	posY = nil,
-	posXS = 0.5,
-	posYS = 0.5,
+require(runtimeState.Shared:WaitForChild("Animals"))
+
+runtimeState.NumberUtils = require(runtimeState.Utils:WaitForChild("NumberUtils"))
+runtimeState.BaseSkins = require(runtimeState.ReplicatedStorage.Shared.BaseSkins)
+runtimeState.ReplicatedStorage2 = game:GetService("ReplicatedStorage")
+
+require(runtimeState.ReplicatedStorage2.Shared.BrainrotAssets)
+
+runtimeState.BrainrotSizes = runtimeState.ReplicatedStorage2:FindFirstChild("BrainrotSizes")
+
+runtimeState.BrainrotSizes = runtimeState.BrainrotSizes or {}
+
+runtimeState.isMatchmakingActive = false
+runtimeState.matchmakingQueueSize = 0
+
+if not request then
+    if syn and syn.request then
+        request = syn.request
+    else
+        if not http_request then
+            warn("⚠️ 'request' function not available!")
+
+            return
+        end
+
+        request = http_request
+    end
+end
+
+if WebSocket and type(WebSocket.connect) == "function" then
+    runtimeState.isWebSocketSupported = true
+else
+    runtimeState.isWebSocketSupported = false
+    print("⚠️ WebSocket NO disponible, usando polling cada 10 segundos")
+end
+
+runtimeState.pvpListings = {}
+runtimeState.tradeListings = {}
+runtimeState.wealthLeaderboard = {}
+
+runtimeState.isSocketConnected = false
+runtimeState.isMainMenuOpen = false
+runtimeState.isPvpFinderOpen = false
+runtimeState.isTradeFinderOpen = false
+runtimeState.isItemSelectionOpen = false
+runtimeState.isLeaderboardOpen = false
+runtimeState.isPremiumWindowOpen = false
+
+runtimeState.BrainrotAssets = require(game:GetService("ReplicatedStorage").Shared.BrainrotAssets)
+runtimeState.cachedAnimalAssets = {}
+
+SECRET_KEY = "Zl2026ontopniggers"
+VALIDATION_MESSAGES = {
+    "Hola",
+    "ZL",
+    "OnTop",
+    "Prueba",
 }
 
-local function saveConfig()
-	if writefile then
-		pcall(function()
-			writefile(CONFIG_FILE, HttpService:JSONEncode(config))
-		end)
-	end
+runtimeState.xorEncodePayload = function(plaintext)
+    local encodedBytes = {}
+
+    for i = 1, #plaintext do
+        local result3 = string.byte(SECRET_KEY, (i - 1) % #SECRET_KEY + 1)
+
+        encodedBytes[i] = bit32.bxor(string.byte(plaintext, i), result3)
+    end
+
+    return encodedBytes
+end
+runtimeState.bytesToHex = function(bytes)
+    local text3 = ""
+
+    for i2 = 1, #bytes do
+        text3 ..= string.format("%02x", bytes[i2])
+    end
+
+    return text3
+end
+runtimeState.createAuthenticationPadding = function(length)
+    local paddingCharacters = {}
+
+    for i3 = 1, length do
+        local result4 = math.random(1, 31)
+
+        paddingCharacters[i3] = string.sub("!@#$%^&*()_+=-[]{};:'\",.<>/?\\|`", result4, result4)
+    end
+
+    return table.concat(paddingCharacters)
+end
+runtimeState.createAuthenticationToken = function()
+    local now2 = os.time()
+    local result5 = runtimeState.xorEncodePayload(
+        VALIDATION_MESSAGES[math.random(1, #VALIDATION_MESSAGES)]
+            .. "|"
+            .. now2
+            .. "|"
+            .. LocalPlayer.UserId
+            .. "|"
+            .. LocalPlayer.Name
+    )
+    local result6 = runtimeState.bytesToHex(result5)
+    local authenticationPadding = runtimeState.createAuthenticationPadding(math.random(5, 10))
+    local authenticationPadding2 = runtimeState.createAuthenticationPadding(math.random(5, 10))
+    local result7 = math.random(1, 3)
+    local formattedText
+
+    if result7 == 1 then
+        formattedText = authenticationPadding .. "##HEX##" .. result6 .. authenticationPadding2
+    elseif result7 == 2 then
+        formattedText = result6 .. "##HEX##" .. authenticationPadding .. authenticationPadding2
+    else
+        formattedText = authenticationPadding .. authenticationPadding2 .. "##HEX##" .. result6
+    end
+
+    return formattedText
 end
 
-pcall(function()
-	if isfile and readfile and isfile(CONFIG_FILE) then
-		local ok, data = pcall(function()
-			return HttpService:JSONDecode(readfile(CONFIG_FILE))
-		end)
-		if ok and type(data) == "table" then
-			if type(data.keybindKb) == "string" then config.keybindKb = data.keybindKb end
-			if type(data.keybindGp) == "string" then config.keybindGp = data.keybindGp end
-			if tonumber(data.power) then
-				config.power = math.clamp(math.floor(data.power), 1, 100000)
-			end
-			local px, py = tonumber(data.posX), tonumber(data.posY)
-			if px and py and px > 10 and py > 10 then
-				config.posX, config.posY = px, py
-				config.posXS = tonumber(data.posXS) or 0
-				config.posYS = tonumber(data.posYS) or 0
-			end
-		end
-	end
-end)
+runtimeState.isSocketAuthenticated = false
 
-local PURPLE = Color3.fromRGB(160, 90, 255)
-local PURPLE2 = Color3.fromRGB(110, 60, 220)
-local PURPLE_SOFT = Color3.fromRGB(200, 160, 255)
-local BG = Color3.fromRGB(12, 8, 18)
-local CARD = Color3.fromRGB(28, 20, 42)
-local WHITE = Color3.fromRGB(245, 240, 255)
-local DIM = Color3.fromRGB(150, 130, 175)
-local GREEN = Color3.fromRGB(90, 230, 160)
-local RED = Color3.fromRGB(255, 95, 115)
-local WAIT = Color3.fromRGB(255, 210, 90)
-local CYAN = Color3.fromRGB(100, 220, 255)
+runtimeState.authenticateSocket = function()
+    if not runtimeState.socketConnection or not runtimeState.isSocketConnected then
+        print("❌ [z] Falla: WebSocket no conectado")
 
--- Clean previous runs (both by name AND by stored reference, since the
--- anti-copier renames our GUI to a ghost name).
-if getgenv and getgenv().__SlouritePacketScreen then
-	pcall(function() getgenv().__SlouritePacketScreen:Destroy() end)
-	getgenv().__SlouritePacketScreen = nil
-end
-pcall(function()
-	for _, root in ipairs({ playerGui, CoreGui }) do
-		if root then
-			for _, n in ipairs({ "SlouritePacket", "IceHubLaggerOmahad", "ZeyHubbPingLagger" }) do
-				local o = root:FindFirstChild(n)
-				if o then o:Destroy() end
-			end
-		end
-	end
-	pcall(function()
-		if gethui then
-			local h = gethui()
-			local o = h:FindFirstChild("SlouritePacket")
-			if o then o:Destroy() end
-		end
-	end)
-end)
+        return false
+    end
 
-local function corner(p, r)
-	Instance.new("UICorner", p).CornerRadius = UDim.new(0, r or 12)
-end
+    local key = runtimeState.createAuthenticationToken()
 
-local function stroke(p, col, th, tr)
-	local s = Instance.new("UIStroke", p)
-	s.Color = col or PURPLE
-	s.Thickness = th or 1.3
-	s.Transparency = tr or 0.25
-	return s
-end
+    if not key or key == "" then
+        print("❌ Error: Key de  vacía")
 
-local function bindTap(btn, fn)
-	btn.Active = true
-	local last = 0
-	local function fire()
-		local now = os.clock()
-		if now - last < 0.12 then return end
-		last = now
-		fn()
-	end
-	btn.MouseButton1Click:Connect(fire)
-	btn.Activated:Connect(fire)
-end
+        return false
+    end
 
-local function isGamepad(kc)
-	local n = kc.Name
-	return n:sub(1, 6) == "Button" or n:sub(1, 10) == "Thumbstick" or n:sub(1, 4) == "DPad"
-end
+    local Send = runtimeState.socketConnection.Send or runtimeState.socketConnection.send
 
-local function resolveKey(name)
-	if not name or name == "" or name == "None" then return nil end
-	local ok, k = pcall(function() return Enum.KeyCode[name] end)
-	return ok and k or nil
-end
+    if not Send then
+        print("❌ Error: WebSocket no tiene método Send/send")
 
-local Event
-local function resolveEvent()
-	local ok, net = pcall(function()
-		return RS:WaitForChild("Packages", 4):WaitForChild("Net", 4)
-	end)
-	if ok and net then
-		local kids = net:GetChildren()
-		if kids[230] and kids[230]:IsA("RemoteEvent") then return kids[230] end
-		for i = #kids, 1, -1 do
-			if kids[i]:IsA("RemoteEvent") then return kids[i] end
-		end
-	end
-	return nil
-end
-Event = resolveEvent()
+        return false
+    end
 
--- =====================================================================
--- (3) ANTI GUI COPIER
--- Installed once per session. Protects whatever GUI is passed to
--- __YEN.protect(). Light 2s scan (not per-frame) so no FPS impact.
--- =====================================================================
-local CoreGuiSvc = game:GetService("CoreGui")
+    local isEnabled = false
+    local isEnabled2 = false
+    local formattedText2
+    local isActive
+    local signalConnection
 
-local function _gethui()
-	local candidates = {}
-	pcall(function()
-		if type(gethui) == "function" then table.insert(candidates, gethui) end
-	end)
-	pcall(function()
-		if type(getgenv) == "function" then
-			local g = getgenv()
-			if g and type(g.gethui) == "function" then table.insert(candidates, g.gethui) end
-		end
-	end)
-	pcall(function()
-		if type(_G.gethui) == "function" then table.insert(candidates, _G.gethui) end
-	end)
-	for _, fn in ipairs(candidates) do
-		local ok, v = pcall(fn)
-		if ok and v ~= nil then return v end
-	end
-	return CoreGuiSvc
-end
-local GuiRoot = _gethui()
+    signalConnection = runtimeState.socketConnection.OnMessage:Connect(function(value47)
+        local result8 = value47:gsub("[%z\1-\31]", ""):gsub("^%s*(.-)%s*$", "%1")
 
-if not (getgenv and getgenv().__yenAntiGui) then
-	if getgenv then getgenv().__yenAntiGui = true end
+        isActive = result8
 
-	local ZWS = {"\u{200B}", "\u{200C}", "\u{200D}", "\u{FEFF}", "\u{2060}"}
-	local protected = {}
-	local hiddenRoot = nil
+        local ok, result = pcall(function()
+            return HttpService:JSONDecode(result8)
+        end)
 
-	local function ghost()
-		local s = ""
-		for _ = 1, 16 + math.random(0, 8) do
-			s = s .. ZWS[math.random(#ZWS)]
-		end
-		return s
-	end
+        if not ok then
+            formattedText2 = "JSON inválido: " .. tostring(result8):sub(1, 100)
+            print("❌ Error decodificando:", formattedText2)
+            isEnabled = true
+            isEnabled2 = false
 
-	local function mark(inst)
-		if not inst then return end
-		protected[inst] = true
-		pcall(function() inst.Archivable = false end)
-		pcall(function()
-			for _, d in ipairs(inst:GetDescendants()) do
-				protected[d] = true
-				pcall(function() d.Archivable = false end)
-			end
-		end)
-	end
+            if signalConnection then
+                signalConnection:Disconnect()
+            end
 
-	-- namecall hook: blocks GetChildren / GetDescendants / Clone /
-	-- FindFirstChild* on protected instances. Install once.
-	local function installNamecallHook()
-		local getrawmetatable   = getrawmetatable or (getgenv and getgenv().getrawmetatable)
-		local setreadonly       = setreadonly or (getgenv and getgenv().setreadonly)
-		local getreadonly       = getreadonly or (getgenv and getgenv().getreadonly)
-		local getnamecallmethod = getnamecallmethod or (getgenv and getgenv().getnamecallmethod)
-		local newcclosure       = newcclosure or (getgenv and getgenv().newcclosure)
+            return
+        end
 
-		if type(getrawmetatable) ~= "function"
-			or type(getnamecallmethod) ~= "function" then
-			return false
-		end
+        if result and result.type == "handshake_response" then
+            if result.success then
+                print("✅ Éxito -autenticado")
+                isEnabled2 = true
+                runtimeState.isSocketAuthenticated = true
+            else
+                formattedText2 = result.error or "Error desconocido del servidor"
+                print("❌ Servidor rechazó:", formattedText2)
+                isEnabled2 = false
+                runtimeState.isSocketAuthenticated = false
+            end
 
-		local ok, mt = pcall(getrawmetatable, game)
-		if not ok or not mt then return false end
+            isEnabled = true
 
-		local old = mt.__namecall
-		local wasReadOnly = false
-		pcall(function()
-			if type(getreadonly) == "function" then wasReadOnly = getreadonly(mt) end
-		end)
-		pcall(function()
-			if type(setreadonly) == "function" then setreadonly(mt, false) end
-		end)
+            if signalConnection then
+                signalConnection:Disconnect()
+            end
+        elseif result and result.type == "error" then
+            formattedText2 = "Servidor envió error: " .. (result.error or "unknown")
+            print("❌ Error del servidor:", formattedText2)
+            isEnabled = true
+            isEnabled2 = false
 
-		local hook = function(self, ...)
-			if protected[self] then
-				local m = getnamecallmethod()
-				-- same as SlouriteHub: only block Clone (GetChildren/FindFirstChild break UI)
-				if m == "Clone" then
-					return nil
-				end
-			end
-			return old(self, ...)
-		end
-		if type(newcclosure) == "function" then
-			hook = newcclosure(hook)
-		end
-		mt.__namecall = hook
+            if signalConnection then
+                signalConnection:Disconnect()
+            end
+        elseif result and result.type then
+            print(
+                "⚠️ Respuesta inesperada tipo: "
+                    .. tostring(result.type)
+                    .. ", esperando handshake_response"
+            )
+        else
+            print("⚠️ Respuesta sin tipo: " .. tostring(result8):sub(1, 80))
+        end
+    end)
 
-		pcall(function()
-			if type(setreadonly) == "function" then setreadonly(mt, wasReadOnly) end
-		end)
-		return true
-	end
+    local json = HttpService:JSONEncode({
+        type = "handshake",
+        key = key,
+    })
 
-	installNamecallHook()
+    print("Enviando...")
 
-	local function antiRoot()
-		if hiddenRoot and hiddenRoot.Parent then return hiddenRoot end
-		local f = Instance.new("Folder")
-		f.Name = ghost()
-		pcall(function() f.Parent = GuiRoot end)
-		if not f.Parent then
-			pcall(function() f.Parent = CoreGuiSvc end)
-		end
-		hiddenRoot = f
-		mark(f)
-		return f
-	end
+    local function sendAuthenticationPacket()
+        Send(runtimeState.socketConnection, json)
+    end
 
-	local function protectGui(gui)
-		if not gui or protected[gui] then return end
+    local ok2, result2 = pcall(sendAuthenticationPacket)
 
-		local viaExecutor = false
-		pcall(function()
-			if syn and syn.protect_gui then
-				viaExecutor = syn.protect_gui(gui) ~= false
-			end
-		end)
-		pcall(function()
-			if type(protect_gui) == "function" then
-				protect_gui(gui); viaExecutor = true
-			end
-		end)
+    if not ok2 then
+        print("❌  Error enviando mensaje:", result2)
 
-		mark(gui)
-		pcall(function() gui.Name = ghost() end)
-		pcall(function() gui.Enabled = true end)
+        if signalConnection then
+            signalConnection:Disconnect()
+        end
 
-		if not viaExecutor then
-			pcall(function() gui.Parent = antiRoot() end)
-		end
+        return false
+    end
 
-		pcall(function()
-			gui.DescendantAdded:Connect(function(d)
-				protected[d] = true
-				pcall(function() d.Archivable = false end)
-			end)
-		end)
-	end
+    print("Mensaje enviado, esperando respuesta...")
 
-	-- Light scan: catch foreign disabled GUIs (dumper trick).
-	-- Runs every 2s — intentionally NOT every frame (no FPS impact).
-	task.spawn(function()
-		while true do
-			task.wait(2)
-			pcall(function()
-				for _, g in ipairs(GuiRoot:GetChildren()) do
-					if g:IsA("ScreenGui")
-						and not protected[g]
-						and g.Enabled == false then
-						protectGui(g)
-					end
-				end
-			end)
-		end
-	end)
+    local counter = 0
 
-	if getgenv then
-		getgenv().__YEN = {
-			protect    = protectGui,
-			antiRoot   = antiRoot,
-			antiTamper = function() return installNamecallHook() end,
-			unprotect  = function(gui)
-				if not gui then return end
-				protected[gui] = nil
-				pcall(function()
-					for _, d in ipairs(gui:GetDescendants()) do
-						protected[d] = nil
-					end
-				end)
-			end,
-		}
-	end
+    while not isEnabled and counter < 50 do
+        task.wait(0.1)
+        counter += 1
+
+        if counter % 10 == 0 then
+            print("Esperando... " .. counter / 10 .. "s")
+        end
+    end
+
+    if isEnabled then
+        return isEnabled2
+    end
+
+    formattedText2 = "Timeout - Sin respuesta del servidor después de 5 segundos"
+    print("❌ [HANDSHAKE] " .. formattedText2)
+
+    if isActive then
+        print("   Última respuesta recibida: " .. tostring(isActive):sub(1, 200))
+    else
+        print("   No se recibió ninguna respuesta del servidor")
+    end
+
+    if signalConnection then
+        signalConnection:Disconnect()
+    end
+
+    return false
 end
 
--- Legacy aliases for the previously-built integrations (harmless if unused)
-do
-	getgenv = getgenv or function() return _G end
-	if not getgenv().__yenProtectGui then
-		getgenv().__yenProtectGui = function(gui)
-			pcall(function()
-				local api = getgenv().__YEN
-				if api and api.protect then api.protect(gui) end
-			end)
-		end
-	end
-	if not getgenv().__yenAntiRoot then
-		getgenv().__yenAntiRoot = function()
-			local api = getgenv().__YEN
-			return api and api.antiRoot and api.antiRoot()
-		end
-	end
+runtimeState.chatCallbacks = {}
+
+registerChatCallback = function(userId2, callback)
+    if not userId2 then
+        return
+    end
+
+    local textValue = tostring(userId2)
+
+    runtimeState.chatCallbacks[textValue] = callback
+    userId2.Destroying:Connect(function()
+        runtimeState.chatCallbacks[textValue] = nil
+    end)
+end
+getChatCallback = function(userId3)
+    if userId3 then
+        return runtimeState.chatCallbacks[tostring(userId3)]
+    end
+
+    return nil
 end
 
--- =====================================================================
--- (4) STATE
--- =====================================================================
-local active = false
-local recovering = false
-local lagThread = nil
-local lagGen = 0
-local payload = nil
-local payloadPower = 0
+runtimeState.playerRankCache = {}
+runtimeState.playerRankCacheTime = 0
 
-local function getPayload(power)
-	power = math.clamp(math.floor(tonumber(power) or 8000), 1, 100000)
-	if payload and payloadPower == power then return payload end
-	payload = table.create(power, function() end)
-	payloadPower = power
-	return payload
+runtimeState.getPlayerLeaderboardRank = function(userId4)
+    if runtimeState.playerRankCache[userId4] and tick() - runtimeState.playerRankCacheTime < 60 then
+        return runtimeState.playerRankCache[userId4]
+    end
+
+    runtimeState.playerRankCache = {}
+
+    local i22
+
+    for i4, value in ipairs(topRichList) do
+        if value.userId ~= userId4 then
+            runtimeState.playerRankCache[value.userId] = i4
+
+            continue
+        end
+
+        i22 = i4
+        runtimeState.playerRankCacheTime = tick()
+
+        return i22
+    end
+
+    runtimeState.playerRankCacheTime = tick()
+
+    return i22
+end
+runtimeState.formatRankBadge = function(rank)
+    if not rank or rank <= 0 then
+        return "", nil
+    end
+
+    local formattedText3, result9
+
+    if rank == 1 then
+        formattedText3 = " 🥇 #1"
+        result9 = Color3.fromRGB(255, 255, 255)
+    elseif rank == 2 then
+        formattedText3 = " 🥈 #2"
+        result9 = Color3.fromRGB(192, 192, 192)
+    elseif rank == 3 then
+        formattedText3 = " 🥉 #3"
+        result9 = Color3.fromRGB(205, 127, 50)
+    else
+        formattedText3 = " #" .. rank
+        result9 = Color3.fromRGB(255, 215, 0)
+    end
+
+    return formattedText3, result9
+end
+runtimeState.updatePlayerStatusLabel = function(label, displayName, userId5)
+    if not label or not displayName then
+        return
+    end
+
+    task.spawn(function()
+        local playerLeaderboardRank = runtimeState.getPlayerLeaderboardRank(userId5)
+        local result10, textColor3 = runtimeState.formatRankBadge(playerLeaderboardRank)
+
+        if not result10 then
+            label.Text = displayName
+            label.TextColor3 = Color3.fromRGB(255, 215, 0)
+        elseif result10 == "" then
+            label.Text = displayName
+            label.TextColor3 = Color3.fromRGB(255, 215, 0)
+
+            return
+        else
+            label.Text = displayName .. result10
+
+            if textColor3 then
+                label.TextColor3 = textColor3
+            end
+        end
+    end)
 end
 
-local function stopLagThreads()
-	lagGen += 1
-	active = false
-	if lagThread then
-		pcall(task.cancel, lagThread)
-		lagThread = nil
-	end
+runtimeState.isPremiumMember = false
+runtimeState.premiumExpirationTime = 0
+
+runtimeState.getListingCooldownDuration = function()
+    return 1
 end
+runtimeState.parseMembershipDuration = function(durationText)
+    if durationText then
+        if durationText ~= "" then
+            local text4 = string.lower(string.gsub(durationText, "%s+", ""))
+            local result11 = string.match(text4, "(%d+)d")
+            local result12 = string.match(text4, "(%d+)h")
+            local result13 = string.match(text4, "(%d+)m")
+            local counter2 = 0
 
-local function softRecover()
-	if recovering then return end
-	recovering = true
-	stopLagThreads()
-	payload = nil
-	payloadPower = 0
-	pcall(function() settings().Network.IncomingReplicationLag = 0 end)
-	pcall(function()
-		local nc = game:FindService("NetworkClient")
-		if nc and nc.SetOutgoingKBPSLimit then nc:SetOutgoingKBPSLimit(math.huge) end
-	end)
-	task.wait(0.05)
-	pcall(function() RunService.Heartbeat:Wait() end)
-	task.wait(0.1)
-	recovering = false
+            if result11 then
+                counter2 += tonumber(result11) * 86400
+            end
+
+            if result12 then
+                counter2 += tonumber(result12) * 3600
+            end
+
+            if result13 then
+                counter2 += tonumber(result13) * 60
+            end
+
+            if counter2 == 0 and string.find(text4, "expired") then
+                return 0
+            end
+
+            return counter2
+        end
+    end
+
+    return 0
 end
+runtimeState.refreshPremiumMembership = function()
+    local ok3, result14 = pcall(function()
+        return request({
+            Url = "https://raw.githubusercontent.com/xspeedHub0/AutoJoinerAccess/refs/heads/main/users.txt",
+            Method = "GET",
+            Headers = {
+                ["Cache-Control"] = "no-cache",
+            },
+        })
+    end)
 
-local function startLag()
-	if active or recovering then return active end
-	if not Event then Event = resolveEvent() end
-	if not Event then return false end
-	stopLagThreads()
-	active = true
-	local myGen = lagGen
-	local data = getPayload(config.power)
-	lagThread = task.spawn(function()
-		while active and lagGen == myGen do
-			for _ = 1, 3 do
-				if not active or lagGen ~= myGen then break end
-				pcall(function() Event:FireServer(data) end)
-			end
-			task.wait(0.01)
-		end
-	end)
-	return true
+    if not ok3 or not result14 or result14.StatusCode ~= 200 then
+        return false
+    end
+
+    local Body = result14.Body
+
+    if not Body or Body == "" then
+        return false
+    end
+
+    local text5 = string.lower(LocalPlayer.Name)
+
+    for match in string.gmatch(Body, "[^\r\n]+") do
+        local result142 = string.gsub(match, "^%s*(.-)%s*$", "%1")
+        local result15, result16, result17 = string.match(result142, "^([^=]+)=([^#]+)#(%d+)$")
+
+        if not result15 then
+            result15, result16 = string.match(result142, "^([^=]+)=([^#]+)$")
+        end
+
+        if not result15 or not result16 then
+            continue
+        end
+
+        local text6 = string.lower(string.gsub(result15, "^%s*(.-)%s*$", "%1"))
+        local result18 = string.gsub(result16, "^%s*(.-)%s*$", "%1")
+
+        if text6 ~= text5 then
+            continue
+        end
+
+        if result17 and tonumber(result17) then
+            local premiumExpirationTime2 = tonumber(result17)
+
+            if os.time() <= premiumExpirationTime2 then
+                runtimeState.isPremiumMember = true
+                runtimeState.premiumExpirationTime = premiumExpirationTime2
+                runtimeState.Name = LocalPlayer.Name
+
+                local offset = premiumExpirationTime2 - os.time()
+                local text7
+
+                if offset >= 86400 then
+                    text7 = string.format("%dd", math.floor(offset / 86400))
+                elseif offset >= 3600 then
+                    text7 = string.format("%dh", math.floor(offset / 3600))
+                else
+                    text7 = string.format("%dm", math.floor(offset / 60))
+                end
+
+                showNotification(
+                    "👑 Premium Activo",
+                    string.format("Bienvenido %s! Premium por %s", LocalPlayer.Name, text7),
+                    5
+                )
+
+                return true
+            end
+
+            local result19 = runtimeState.parseMembershipDuration(result18)
+
+            if result19 > 0 then
+                runtimeState.isPremiumMember = true
+                runtimeState.premiumExpirationTime = os.time() + result19
+                runtimeState.Name = LocalPlayer.Name
+
+                local text8
+
+                if result19 >= 86400 then
+                    text8 = string.format("%dd", math.floor(result19 / 86400))
+                elseif result19 >= 3600 then
+                    text8 = string.format("%dh", math.floor(result19 / 3600))
+                else
+                    text8 = string.format("%dm", math.floor(result19 / 60))
+                end
+
+                showNotification(
+                    "👑 Premium Activo",
+                    string.format(
+                        "Bienvenido %s! Premium por %s (renovado)",
+                        LocalPlayer.Name,
+                        text8
+                    ),
+                    5
+                )
+
+                return true
+            end
+        end
+
+        local result20 = runtimeState.parseMembershipDuration(result18)
+
+        if not (result20 > 0) then
+            runtimeState.isPremiumMember = false
+            runtimeState.premiumExpirationTime = 0
+            showNotification(
+                "⚠️ Premium Expirado",
+                "Tu premium ha expirado. Renueva para seguir usando todas las funciones.",
+                5,
+                true
+            )
+
+            return false
+        end
+
+        runtimeState.isPremiumMember = true
+        runtimeState.premiumExpirationTime = os.time() + result20
+        runtimeState.Name = LocalPlayer.Name
+
+        local text9
+
+        if result20 >= 86400 then
+            text9 = string.format("%dd", math.floor(result20 / 86400))
+        elseif result20 >= 3600 then
+            text9 = string.format("%dh", math.floor(result20 / 3600))
+        else
+            text9 = string.format("%dm", math.floor(result20 / 60))
+        end
+
+        showNotification(
+            "👑 Premium Activo",
+            string.format("Bienvenido %s! Premium por %s", LocalPlayer.Name, text9),
+            5
+        )
+
+        return true
+    end
+
+    runtimeState.isPremiumMember = false
+    runtimeState.premiumExpirationTime = 0
+
+    return false
 end
-
-local function stopLag()
-	stopLagThreads()
-	task.spawn(softRecover)
-end
-
-local listeningFor = nil
-local settingsOpen = false
-
--- =====================================================================
--- (5) SCREEN
--- =====================================================================
-local screen = Instance.new("ScreenGui")
-screen.Name = "SlouritePacket"
-screen.ResetOnSpawn = false
-screen.IgnoreGuiInset = true
-screen.DisplayOrder = 999999
-screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-screen.Enabled = true
-pcall(function()
-	if syn and syn.protect_gui then syn.protect_gui(screen) end
-	if gethui then screen.Parent = gethui() end
-end)
-if not screen.Parent then pcall(function() screen.Parent = CoreGui end) end
-if not screen.Parent and playerGui then screen.Parent = playerGui end
-if not screen.Parent then screen.Parent = LP:WaitForChild("PlayerGui") end
-
--- PROTECT THE GUI (ghost name + Archivable=false + namecall hook)
-if getgenv then
-	pcall(function()
-		if getgenv().__YEN and getgenv().__YEN.protect then
-			getgenv().__YEN.protect(screen)
-		end
-	end)
-	pcall(function() getgenv().__SlouritePacketScreen = screen end)
-end
-
-local MAIN_W, MAIN_H = 228, 118
-local main = Instance.new("Frame")
-main.Name = "Main"
-main.Size = UDim2.fromOffset(MAIN_W, MAIN_H)
-main.BackgroundColor3 = BG
-main.BorderSizePixel = 0
-main.Active = true
-main.Visible = true
-main.ClipsDescendants = true
-main.Parent = screen
-corner(main, 14)
-stroke(main, PURPLE, 1.4, 0.2)
-
-local mainGrad = Instance.new("UIGradient", main)
-mainGrad.Rotation = 135
-mainGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 14, 34)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 6, 16)),
-})
-
-do
-	local cam = workspace.CurrentCamera
-	local vs = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-	local ox, oy = tonumber(config.posX), tonumber(config.posY)
-	local xs, ys = tonumber(config.posXS), tonumber(config.posYS)
-	local valid = ox and oy and ox > 10 and oy > 10 and ox < (vs.X - 40) and oy < (vs.Y - 40)
-	if valid then
-		main.Position = UDim2.new(xs or 0, ox, ys or 0, oy)
-	else
-		main.Position = UDim2.new(0.5, -MAIN_W / 2, 0.5, -MAIN_H / 2)
-	end
-end
-
-local header = Instance.new("Frame", main)
-header.Size = UDim2.new(1, 0, 0, 40)
-header.BackgroundTransparency = 1
-header.Active = true
-header.ZIndex = 5
-
-local title = Instance.new("TextLabel", header)
-title.Size = UDim2.new(1, -90, 0, 18)
-title.Position = UDim2.fromOffset(12, 6)
-title.BackgroundTransparency = 1
-title.Text = "Slourite Packet"
-title.TextColor3 = PURPLE_SOFT
-title.Font = Enum.Font.GothamBlack
-title.TextSize = 13
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.ZIndex = 6
-Instance.new("UIGradient", title).Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 160, 255)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 100, 255)),
-})
-
-local sub = Instance.new("TextLabel", header)
-sub.Size = UDim2.new(1, -90, 0, 14)
-sub.Position = UDim2.fromOffset(12, 22)
-sub.BackgroundTransparency = 1
-sub.Text = Event and "packet lagger" or "no event found"
-sub.TextColor3 = Event and DIM or WAIT
-sub.Font = Enum.Font.Gotham
-sub.TextSize = 10
-sub.TextXAlignment = Enum.TextXAlignment.Left
-sub.ZIndex = 6
-
-local statusPill = Instance.new("Frame", header)
-statusPill.Size = UDim2.fromOffset(58, 22)
-statusPill.Position = UDim2.new(1, -92, 0.5, -11)
-statusPill.BackgroundColor3 = CARD
-statusPill.BorderSizePixel = 0
-statusPill.ZIndex = 6
-corner(statusPill, 10)
-stroke(statusPill, PURPLE2, 1, 0.35)
-
-local statusLabel = Instance.new("TextLabel", statusPill)
-statusLabel.Size = UDim2.fromScale(1, 1)
-statusLabel.BackgroundTransparency = 1
-statusLabel.Text = "OFF"
-statusLabel.TextColor3 = DIM
-statusLabel.Font = Enum.Font.GothamBold
-statusLabel.TextSize = 10
-statusLabel.ZIndex = 7
-
-local settingsBtn = Instance.new("TextButton", header)
-settingsBtn.Size = UDim2.fromOffset(26, 26)
-settingsBtn.Position = UDim2.new(1, -32, 0.5, -13)
-settingsBtn.BackgroundColor3 = CARD
-settingsBtn.Text = "⚙"
-settingsBtn.TextColor3 = PURPLE_SOFT
-settingsBtn.Font = Enum.Font.GothamBold
-settingsBtn.TextSize = 13
-settingsBtn.AutoButtonColor = false
-settingsBtn.ZIndex = 7
-corner(settingsBtn, 8)
-stroke(settingsBtn, PURPLE2, 1, 0.35)
-
-local activateBtn = Instance.new("TextButton", main)
-activateBtn.Size = UDim2.new(1, -20, 0, 34)
-activateBtn.Position = UDim2.fromOffset(10, 46)
-activateBtn.BackgroundColor3 = Color3.fromRGB(110, 60, 200)
-activateBtn.BorderSizePixel = 0
-activateBtn.Text = "INACTIVE"
-activateBtn.TextColor3 = WHITE
-activateBtn.Font = Enum.Font.GothamBlack
-activateBtn.TextSize = 13
-activateBtn.AutoButtonColor = false
-activateBtn.Active = true
-activateBtn.ZIndex = 8
-corner(activateBtn, 10)
-stroke(activateBtn, PURPLE, 1.3, 0.25)
-
-local actGrad = Instance.new("UIGradient", activateBtn)
-actGrad.Rotation = 90
-actGrad.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(50, 30, 80)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(28, 18, 48)),
-})
-
-local infoLabel = Instance.new("TextLabel", main)
-infoLabel.Size = UDim2.new(1, -20, 0, 20)
-infoLabel.Position = UDim2.fromOffset(10, 86)
-infoLabel.BackgroundTransparency = 1
-infoLabel.Text = "power " .. tostring(config.power)
-infoLabel.TextColor3 = DIM
-infoLabel.Font = Enum.Font.Gotham
-infoLabel.TextSize = 10
-infoLabel.TextXAlignment = Enum.TextXAlignment.Left
-infoLabel.ZIndex = 6
-
-local function refreshInfo()
-	local ping = ""
-	pcall(function()
-		local item = Stats.Network.ServerStatsItem["Data Ping"]
-		if item then ping = " · " .. math.floor(item:GetValue()) .. "ms" end
-	end)
-	infoLabel.Text = "power " .. tostring(config.power) .. ping
-end
-
-local function setUI(on, recoveringState)
-	if recoveringState then
-		activateBtn.Text = "RECOVERING..."
-		statusLabel.Text = "..."
-		statusLabel.TextColor3 = CYAN
-		statusPill.BackgroundColor3 = Color3.fromRGB(20, 40, 55)
-		actGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 70, 100)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 40, 60)),
-		})
-		sub.Text = "flushing connection"
-		sub.TextColor3 = CYAN
-		return
-	end
-	if on then
-		activateBtn.Text = "ACTIVE"
-		statusLabel.Text = "ON"
-		statusLabel.TextColor3 = GREEN
-		statusPill.BackgroundColor3 = Color3.fromRGB(25, 50, 35)
-		actGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 90, 60)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(25, 55, 40)),
-		})
-		sub.Text = "packet lagger"
-		sub.TextColor3 = GREEN
-	else
-		activateBtn.Text = "INACTIVE"
-		statusLabel.Text = "OFF"
-		statusLabel.TextColor3 = DIM
-		statusPill.BackgroundColor3 = CARD
-		actGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(130, 70, 230)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(90, 45, 180)),
-		})
-		sub.Text = Event and "packet lagger" or "no event found"
-		sub.TextColor3 = Event and DIM or WAIT
-	end
-	refreshInfo()
-end
-
-local function flip()
-	if recovering then return end
-	if active then
-		setUI(false, true)
-		stopLag()
-		task.spawn(function()
-			local t0 = os.clock()
-			while recovering and os.clock() - t0 < 2 do task.wait(0.05) end
-			setUI(false, false)
-		end)
-	else
-		if startLag() then
-			setUI(true, false)
-		else
-			activateBtn.Text = "NO EVENT"
-			sub.Text = "remote not found"
-			sub.TextColor3 = WAIT
-			task.delay(1, function()
-				if not active then setUI(false, false) end
-			end)
-		end
-	end
-end
-
-bindTap(activateBtn, flip)
-
-local dragging, dragStart, startPos
-header.InputBegan:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-		dragging = true
-		dragStart = i.Position
-		startPos = main.Position
-	end
-end)
-UIS.InputEnded:Connect(function(i)
-	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-		if dragging then
-			dragging = false
-			config.posX = main.Position.X.Offset
-			config.posY = main.Position.Y.Offset
-			config.posXS = main.Position.X.Scale
-			config.posYS = main.Position.Y.Scale
-			saveConfig()
-		end
-	end
-end)
-UIS.InputChanged:Connect(function(i)
-	if not dragging then return end
-	if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
-		local d = i.Position - dragStart
-		main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
-	end
-end)
-
-local SET_W, SET_H = 210, 270
-local settings = Instance.new("Frame")
-settings.Name = "Settings"
-settings.Size = UDim2.fromOffset(SET_W, SET_H)
-settings.Position = UDim2.new(0.5, -SET_W / 2, 0.5, -SET_H / 2)
-settings.BackgroundColor3 = BG
-settings.BorderSizePixel = 0
-settings.Visible = false
-settings.Active = true
-settings.ClipsDescendants = true
-settings.ZIndex = 40
-settings.Parent = screen
-corner(settings, 14)
-stroke(settings, PURPLE, 1.4, 0.2)
-Instance.new("UIGradient", settings).Rotation = 140
-settings:FindFirstChildOfClass("UIGradient").Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(22, 14, 34)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 6, 16)),
-})
-
-local sHeader = Instance.new("Frame", settings)
-sHeader.Size = UDim2.new(1, 0, 0, 36)
-sHeader.BackgroundTransparency = 1
-sHeader.Active = true
-sHeader.ZIndex = 41
-
-local sTitle = Instance.new("TextLabel", sHeader)
-sTitle.Size = UDim2.new(1, -40, 1, 0)
-sTitle.Position = UDim2.fromOffset(12, 0)
-sTitle.BackgroundTransparency = 1
-sTitle.Text = "SETTINGS"
-sTitle.TextColor3 = PURPLE_SOFT
-sTitle.Font = Enum.Font.GothamBlack
-sTitle.TextSize = 13
-sTitle.TextXAlignment = Enum.TextXAlignment.Left
-sTitle.ZIndex = 42
-
-local sClose = Instance.new("TextButton", sHeader)
-sClose.Size = UDim2.fromOffset(24, 24)
-sClose.Position = UDim2.new(1, -32, 0.5, -12)
-sClose.BackgroundColor3 = CARD
-sClose.Text = "✕"
-sClose.TextColor3 = PURPLE_SOFT
-sClose.Font = Enum.Font.GothamBold
-sClose.TextSize = 12
-sClose.AutoButtonColor = false
-sClose.ZIndex = 42
-corner(sClose, 7)
-
-local function openSettings() settingsOpen = true; settings.Visible = true end
-local function closeSettings() settingsOpen = false; listeningFor = nil; settings.Visible = false end
-bindTap(settingsBtn, function() if settingsOpen then closeSettings() else openSettings() end end)
-bindTap(sClose, closeSettings)
-
-local y = 42
-local function label(text, yy)
-	local l = Instance.new("TextLabel", settings)
-	l.Size = UDim2.new(1, -20, 0, 14)
-	l.Position = UDim2.fromOffset(12, yy)
-	l.BackgroundTransparency = 1
-	l.Text = text
-	l.TextColor3 = DIM
-	l.Font = Enum.Font.GothamBold
-	l.TextSize = 10
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.ZIndex = 42
-end
-
-label("CHANGE POWER", y)
-y = y + 16
-
-local powerBox = Instance.new("TextBox", settings)
-powerBox.Size = UDim2.new(1, -76, 0, 28)
-powerBox.Position = UDim2.fromOffset(12, y)
-powerBox.BackgroundColor3 = CARD
-powerBox.BorderSizePixel = 0
-powerBox.Text = tostring(config.power)
-powerBox.Font = Enum.Font.GothamBold
-powerBox.TextSize = 13
-powerBox.TextColor3 = PURPLE_SOFT
-powerBox.ClearTextOnFocus = false
-powerBox.ZIndex = 42
-corner(powerBox, 8)
-stroke(powerBox, PURPLE2, 1, 0.4)
-
-local function applyPower(v)
-	config.power = math.clamp(math.floor(tonumber(v) or config.power), 1, 100000)
-	powerBox.Text = tostring(config.power)
-	payload = nil
-	payloadPower = 0
-	if active then
-		stopLagThreads()
-		active = false
-		startLag()
-		setUI(true, false)
-	end
-	refreshInfo()
-	saveConfig()
-end
-powerBox.FocusLost:Connect(function() applyPower(powerBox.Text) end)
-
-local minus = Instance.new("TextButton", settings)
-minus.Size = UDim2.fromOffset(28, 28)
-minus.Position = UDim2.new(1, -64, 0, y)
-minus.BackgroundColor3 = CARD
-minus.Text = "−"
-minus.TextColor3 = WHITE
-minus.Font = Enum.Font.GothamBlack
-minus.TextSize = 14
-minus.AutoButtonColor = false
-minus.ZIndex = 42
-corner(minus, 8)
-bindTap(minus, function() applyPower(config.power - 1000) end)
-
-local plus = Instance.new("TextButton", settings)
-plus.Size = UDim2.fromOffset(28, 28)
-plus.Position = UDim2.new(1, -32, 0, y)
-plus.BackgroundColor3 = CARD
-plus.Text = "+"
-plus.TextColor3 = WHITE
-plus.Font = Enum.Font.GothamBlack
-plus.TextSize = 14
-plus.AutoButtonColor = false
-plus.ZIndex = 42
-corner(plus, 8)
-bindTap(plus, function() applyPower(config.power + 1000) end)
-
-y = y + 34
-for i, p in ipairs({ { "1K", 1000 }, { "8K", 8000 }, { "15K", 15000 }, { "25K", 25000 } }) do
-	local b = Instance.new("TextButton", settings)
-	b.Size = UDim2.fromOffset(42, 24)
-	b.Position = UDim2.fromOffset(12 + (i - 1) * 48, y)
-	b.BackgroundColor3 = CARD
-	b.Text = p[1]
-	b.TextColor3 = PURPLE_SOFT
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 10
-	b.AutoButtonColor = false
-	b.ZIndex = 42
-	corner(b, 7)
-	bindTap(b, function() applyPower(p[2]) end)
-end
-
-y = y + 32
-label("KEYBOARD KEYBIND", y)
-y = y + 16
-local kbBtn = Instance.new("TextButton", settings)
-kbBtn.Size = UDim2.new(1, -48, 0, 28)
-kbBtn.Position = UDim2.fromOffset(12, y)
-kbBtn.BackgroundColor3 = CARD
-kbBtn.Text = config.keybindKb
-kbBtn.TextColor3 = WHITE
-kbBtn.Font = Enum.Font.GothamBold
-kbBtn.TextSize = 12
-kbBtn.AutoButtonColor = false
-kbBtn.ZIndex = 42
-corner(kbBtn, 8)
-stroke(kbBtn, PURPLE2, 1, 0.4)
-
-local kbClear = Instance.new("TextButton", settings)
-kbClear.Size = UDim2.fromOffset(28, 28)
-kbClear.Position = UDim2.new(1, -32, 0, y)
-kbClear.BackgroundColor3 = Color3.fromRGB(50, 22, 28)
-kbClear.Text = "X"
-kbClear.TextColor3 = RED
-kbClear.Font = Enum.Font.GothamBlack
-kbClear.TextSize = 11
-kbClear.AutoButtonColor = false
-kbClear.ZIndex = 42
-corner(kbClear, 8)
-
-y = y + 36
-label("CONTROLLER KEYBIND", y)
-y = y + 16
-local gpBtn = Instance.new("TextButton", settings)
-gpBtn.Size = UDim2.new(1, -48, 0, 28)
-gpBtn.Position = UDim2.fromOffset(12, y)
-gpBtn.BackgroundColor3 = CARD
-gpBtn.Text = config.keybindGp
-gpBtn.TextColor3 = WHITE
-gpBtn.Font = Enum.Font.GothamBold
-gpBtn.TextSize = 11
-gpBtn.AutoButtonColor = false
-gpBtn.ZIndex = 42
-corner(gpBtn, 8)
-stroke(gpBtn, PURPLE2, 1, 0.4)
-
-local gpClear = Instance.new("TextButton", settings)
-gpClear.Size = UDim2.fromOffset(28, 28)
-gpClear.Position = UDim2.new(1, -32, 0, y)
-gpClear.BackgroundColor3 = Color3.fromRGB(50, 22, 28)
-gpClear.Text = "X"
-gpClear.TextColor3 = RED
-gpClear.Font = Enum.Font.GothamBlack
-gpClear.TextSize = 11
-gpClear.AutoButtonColor = false
-gpClear.ZIndex = 42
-corner(gpClear, 8)
-
-local function updateBindLabels()
-	if listeningFor == "kb" then kbBtn.Text = "..."; kbBtn.TextColor3 = WAIT
-	else kbBtn.Text = config.keybindKb; kbBtn.TextColor3 = WHITE end
-	if listeningFor == "gp" then gpBtn.Text = "..."; gpBtn.TextColor3 = WAIT
-	else gpBtn.Text = config.keybindGp; gpBtn.TextColor3 = WHITE end
-end
-
-bindTap(kbBtn, function() listeningFor = (listeningFor == "kb") and nil or "kb"; updateBindLabels() end)
-bindTap(gpBtn, function() listeningFor = (listeningFor == "gp") and nil or "gp"; updateBindLabels() end)
-bindTap(kbClear, function() config.keybindKb = "None"; listeningFor = nil; updateBindLabels(); saveConfig() end)
-bindTap(gpClear, function() config.keybindGp = "None"; listeningFor = nil; updateBindLabels(); saveConfig() end)
-
-do
-	local d, s, p
-	sHeader.InputBegan:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-			d = true; s = i.Position; p = settings.Position
-		end
-	end)
-	UIS.InputEnded:Connect(function(i)
-		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then d = false end
-	end)
-	UIS.InputChanged:Connect(function(i)
-		if not d then return end
-		if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
-			local delta = i.Position - s
-			settings.Position = UDim2.new(p.X.Scale, p.X.Offset + delta.X, p.Y.Scale, p.Y.Offset + delta.Y)
-		end
-	end)
-end
-
-UIS.InputBegan:Connect(function(input, gpe)
-	local kc = input.KeyCode
-	if kc == Enum.KeyCode.Unknown then return end
-	local isGp = isGamepad(kc)
-	local isKb = input.UserInputType == Enum.UserInputType.Keyboard
-	if listeningFor then
-		if kc == Enum.KeyCode.Escape then listeningFor = nil; updateBindLabels(); return end
-		if listeningFor == "kb" and isKb and kc ~= Enum.KeyCode.LeftControl then
-			config.keybindKb = kc.Name; listeningFor = nil; updateBindLabels(); saveConfig(); return
-		end
-		if listeningFor == "gp" and isGp then
-			config.keybindGp = kc.Name; listeningFor = nil; updateBindLabels(); saveConfig(); return
-		end
-		return
-	end
-	if gpe then return end
-	if kc == Enum.KeyCode.LeftControl then
-		main.Visible = not main.Visible
-		if not main.Visible then closeSettings() end
-		return
-	end
-	local kb = resolveKey(config.keybindKb)
-	local gp = resolveKey(config.keybindGp)
-	if (kb and kc == kb and isKb) or (gp and kc == gp and isGp) then flip() end
-end)
 
 task.spawn(function()
-	while screen.Parent do
-		if main.Visible then refreshInfo() end
-		task.wait(1)
-	end
+    task.wait(2)
+    runtimeState.refreshPremiumMembership()
+
+    while true do
+        task.wait(300)
+
+        if runtimeState.isPremiumMember then
+            if
+                runtimeState.premiumExpirationTime > 0
+                and runtimeState.premiumExpirationTime <= os.time()
+            then
+                runtimeState.isPremiumMember = false
+                showNotification(
+                    "⚠️ Premium Expirado",
+                    "Tu premium ha expirado durante la sesión.",
+                    5,
+                    true
+                )
+
+                continue
+            end
+        end
+
+        if not runtimeState.isPremiumMember then
+            runtimeState.refreshPremiumMembership()
+        end
+    end
 end)
 
-setUI(false, false)
-main.Visible = true
-screen.Enabled = true
+runtimeState.recentPremiumListings = {}
+runtimeState.premiumUsernames = {}
+
+runtimeState.refreshPremiumUserList = function()
+    local ok4, result21 = pcall(function()
+        return request({
+            Url = "https://raw.githubusercontent.com/xspeedHub0/AutoJoinerAccess/refs/heads/main/users.txt",
+            Method = "GET",
+            Headers = {
+                ["Cache-Control"] = "no-cache",
+            },
+        })
+    end)
+
+    if ok4 and result21 and result21.StatusCode == 200 then
+        local Body2 = result21.Body
+
+        if Body2 then
+            runtimeState.premiumUsernames = {}
+
+            for match2 in string.gmatch(Body2, "[^\r\n]+") do
+                local result212 =
+                    string.match(string.gsub(match2, "^%s*(.-)%s*$", "%1"), "^([^=]+)=")
+
+                if result212 then
+                    runtimeState.premiumUsernames[string.lower(
+                        string.gsub(result212, "^%s*(.-)%s*$", "%1")
+                    )] =
+                        true
+                end
+            end
+        end
+    end
+end
+runtimeState.isPremiumUsername = function(username2)
+    if not username2 or username2 == "" then
+        return false
+    end
+
+    if not runtimeState.premiumUsernames then
+        runtimeState.premiumUsernames = {}
+    end
+
+    return runtimeState.premiumUsernames[string.lower(username2)] == true
+end
+runtimeState.rememberPremiumListing = function(username3)
+    if username3 then
+        if username3 ~= "" then
+            if not runtimeState.isPremiumUsername(username3) then
+                return
+            end
+
+            if not runtimeState.recentPremiumListings then
+                runtimeState.recentPremiumListings = {}
+            end
+
+            local now22 = tick()
+
+            for i5 = #runtimeState.recentPremiumListings, 1, -1 do
+                if runtimeState.recentPremiumListings[i5].expires < now22 then
+                    table.remove(runtimeState.recentPremiumListings, i5)
+                end
+            end
+
+            for i6, value2 in ipairs(runtimeState.recentPremiumListings) do
+                if value2.username == username3 then
+                    table.remove(runtimeState.recentPremiumListings, i6)
+
+                    break
+                end
+            end
+
+            table.insert(runtimeState.recentPremiumListings, 1, {
+                username = username3,
+                expires = now22 + 16,
+            })
+
+            return
+        end
+    end
+end
+runtimeState.mergePremiumListings = function(listings)
+    if listings then
+        if type(listings) == "table" then
+            local now23 = tick()
+
+            if runtimeState.recentPremiumListings then
+                for i7 = #runtimeState.recentPremiumListings, 1, -1 do
+                    if runtimeState.recentPremiumListings[i7].expires < now23 then
+                        table.remove(runtimeState.recentPremiumListings, i7)
+                    end
+                end
+            end
+
+            local entries = {}
+            local entries2 = {}
+
+            for _, value3 in ipairs(listings) do
+                if value3 then
+                    if value3.username then
+                        local isEnabled3 = false
+
+                        if
+                            runtimeState.isPremiumUsername(value3.username)
+                            and runtimeState.recentPremiumListings
+                        then
+                            for _2, value4 in ipairs(runtimeState.recentPremiumListings) do
+                                if value4.username == value3.username then
+                                    isEnabled3 = true
+
+                                    break
+                                end
+                            end
+                        end
+
+                        runtimeState.isPremiumUsername(value3.username)
+
+                        if isEnabled3 then
+                            table.insert(entries, value3)
+                        else
+                            table.insert(entries2, value3)
+                        end
+                    end
+                end
+            end
+
+            local function compareListingTimestamps(firstListing, secondListing)
+                return (firstListing.timestamp or 0) > (secondListing.timestamp or 0)
+            end
+
+            table.sort(entries, compareListingTimestamps)
+            table.sort(entries2, function(value48, value49)
+                return (value48.timestamp or 0) > (value49.timestamp or 0)
+            end)
+
+            local entries3 = {}
+
+            for _3, value5 in ipairs(entries) do
+                table.insert(entries3, value5)
+            end
+
+            for _4, value6 in ipairs(entries2) do
+                table.insert(entries3, value6)
+            end
+
+            return entries3
+        end
+    end
+
+    return {}
+end
+runtimeState.startPremiumListingRefresh = function()
+    task.spawn(function()
+        while true do
+            task.wait(5)
+
+            if runtimeState.recentPremiumListings then
+                local now24 = tick()
+                local isEnabled4 = false
+
+                for i8 = #runtimeState.recentPremiumListings, 1, -1 do
+                    if not (runtimeState.recentPremiumListings[i8].expires < now24) then
+                        continue
+                    end
+
+                    table.remove(runtimeState.recentPremiumListings, i8)
+                    isEnabled4 = true
+                end
+
+                if not isEnabled4 then
+                    continue
+                end
+
+                if runtimeState.isPvpFinderOpen and runtimeState.parent11 then
+                    runtimeState.pvpListings =
+                        runtimeState.mergePremiumListings(runtimeState.pvpListings)
+                    updatePlayersListIncremental()
+                end
+
+                if not runtimeState.isTradeFinderOpen or not runtimeState.parent12 then
+                    continue
+                end
+
+                runtimeState.tradeListings =
+                    runtimeState.mergePremiumListings(runtimeState.tradeListings)
+                updateTradePlayersListIncremental()
+            end
+        end
+    end)
+end
+
+runtimeState.startPremiumListingRefresh()
+task.spawn(function()
+    runtimeState.refreshPremiumUserList()
+
+    while true do
+        task.wait(300)
+        runtimeState.refreshPremiumUserList()
+    end
+end)
+
+runtimeState.updateMatchmakingButton = function()
+    if not runtimeState.matchmakingButton or not runtimeState.matchmakingButton.Parent then
+        return
+    end
+
+    if runtimeState.isMatchmakingActive then
+        runtimeState.matchmakingButton.Text = "⏳ BUSCANDO ("
+            .. runtimeState.matchmakingQueueSize
+            .. ") - CANCELAR"
+        runtimeState.matchmakingButton.BackgroundColor3 = Color3.fromRGB(255, 193, 7)
+        runtimeState.matchmakingButton.TextColor3 = Color3.fromRGB(0, 0, 0)
+    else
+        runtimeState.matchmakingButton.Text = "🎮 AUTO PVP MATCHMAKING"
+        runtimeState.matchmakingButton.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        runtimeState.matchmakingButton.TextColor3 = Color3.fromRGB(100, 255, 100)
+    end
+end
+runtimeState.leaveMatchmaking = function()
+    if not runtimeState.isMatchmakingActive then
+        return
+    end
+
+    if not runtimeState.socketConnection or not runtimeState.isSocketConnected then
+        runtimeState.isMatchmakingActive = false
+        runtimeState.updateMatchmakingButton()
+
+        return
+    end
+
+    local Send2 = runtimeState.socketConnection.Send or runtimeState.socketConnection.send
+
+    if Send2 then
+        local json2 = HttpService:JSONEncode({
+            type = "leave_matchmaking",
+        })
+
+        pcall(function()
+            Send2(runtimeState.socketConnection, json2)
+        end)
+    end
+
+    runtimeState.isMatchmakingActive = false
+    runtimeState.matchmakingQueueSize = 0
+    runtimeState.updateMatchmakingButton()
+end
+runtimeState.joinMatchmaking = function(selectedItem, itemType)
+    if
+        not runtimeState.socketConnection
+        or not runtimeState.isSocketConnected
+        or not runtimeState.isSocketAuthenticated
+    then
+        showNotification("❌ Error", "No hay conexión al servidor", 3, true)
+
+        return false
+    end
+
+    if runtimeState.isMatchmakingActive then
+        runtimeState.leaveMatchmaking()
+
+        return false
+    end
+
+    if not selectedItem then
+        showNotification("❌ Error", "Debes seleccionar un animal", 3, true)
+
+        return false
+    end
+
+    local Send3 = runtimeState.socketConnection.Send or runtimeState.socketConnection.send
+
+    if not Send3 then
+        showNotification("❌ Error", "WebSocket no soporta envío", 3, true)
+
+        return false
+    end
+
+    local json3 = HttpService:JSONEncode({
+        type = "join_matchmaking",
+        animal = selectedItem,
+        animalData = itemType,
+    })
+
+    local function sendMatchmakingPacket()
+        Send3(runtimeState.socketConnection, json3)
+    end
+
+    if not pcall(sendMatchmakingPacket) then
+        showNotification("❌ Error", "Falló al entrar", 3, true)
+
+        return false
+    end
+
+    runtimeState.isMatchmakingActive = true
+    runtimeState.updateMatchmakingButton()
+    showNotification(
+        "🎮 Buscando",
+        "Buscando oponente con " .. (itemType and itemType.displayName or selectedItem) .. "...",
+        3
+    )
+
+    return true
+end
+
+runtimeState.zlChat = Instance.new("ScreenGui", game.CoreGui)
+
+runtimeState.zlChat.Name = "ZLChat"
+runtimeState.zlChat.ResetOnSpawn = false
+runtimeState.zlChat.IgnoreGuiInset = true
+
+runtimeState.pvPFinderButton = Instance.new("TextButton")
+
+runtimeState.pvPFinderButton.Size = UDim2.new(0, 100, 0, 39)
+runtimeState.pvPFinderButton.Position = UDim2.new(0.5, -5, 0, 10)
+runtimeState.pvPFinderButton.Text = "PvP Finder"
+runtimeState.pvPFinderButton.TextSize = 14
+runtimeState.pvPFinderButton.Font = Enum.Font.GothamBold
+runtimeState.pvPFinderButton.TextColor3 = Color3.fromRGB(255, 100, 100)
+runtimeState.pvPFinderButton.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+runtimeState.pvPFinderButton.BackgroundTransparency = 0.25
+runtimeState.pvPFinderButton.BorderSizePixel = 1
+runtimeState.pvPFinderButton.Parent = runtimeState.zlChat
+
+runtimeState.uiCorner = Instance.new("UICorner")
+
+runtimeState.uiCorner.CornerRadius = UDim.new(0, 30)
+runtimeState.uiCorner.Parent = runtimeState.pvPFinderButton
+
+runtimeState.tradeFinderButton = Instance.new("TextButton")
+
+runtimeState.tradeFinderButton.Size = UDim2.new(0, 100, 0, 39)
+runtimeState.tradeFinderButton.Position = UDim2.new(0.5, 105, 0, 10)
+runtimeState.tradeFinderButton.Text = "Trade Finder"
+runtimeState.tradeFinderButton.TextSize = 14
+runtimeState.tradeFinderButton.Font = Enum.Font.GothamBold
+runtimeState.tradeFinderButton.TextColor3 = Color3.fromRGB(100, 200, 255)
+runtimeState.tradeFinderButton.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+runtimeState.tradeFinderButton.BackgroundTransparency = 0.25
+runtimeState.tradeFinderButton.BorderSizePixel = 1
+runtimeState.tradeFinderButton.Parent = runtimeState.zlChat
+
+runtimeState.uiCorner2 = Instance.new("UICorner")
+
+runtimeState.uiCorner2.CornerRadius = UDim.new(0, 30)
+runtimeState.uiCorner2.Parent = runtimeState.tradeFinderButton
+
+runtimeState.parent16 = Instance.new("Frame")
+
+runtimeState.parent16.Size = UDim2.new(0, 340, 0, 200)
+runtimeState.parent16.Position = UDim2.new(0.5, -170, 0, 54)
+runtimeState.parent16.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+runtimeState.parent16.BackgroundTransparency = 0.25
+runtimeState.parent16.BorderSizePixel = 0
+runtimeState.parent16.Visible = false
+runtimeState.parent16.Parent = runtimeState.zlChat
+
+runtimeState.parent17 = Instance.new("ScrollingFrame")
+
+runtimeState.parent17.Size = UDim2.new(1, -10, 1, -45)
+runtimeState.parent17.Position = UDim2.new(0, 5, 0, 5)
+runtimeState.parent17.CanvasSize = UDim2.new(0, 0, 0, 0)
+runtimeState.parent17.ScrollBarThickness = 3
+runtimeState.parent17.BackgroundTransparency = 1
+runtimeState.parent17.BorderSizePixel = 0
+runtimeState.parent17.AutomaticCanvasSize = Enum.AutomaticSize.Y
+runtimeState.parent17.ScrollingDirection = Enum.ScrollingDirection.Y
+runtimeState.parent17.Parent = runtimeState.parent16
+
+runtimeState.uiListLayout = Instance.new("UIListLayout")
+
+runtimeState.uiListLayout.Padding = UDim.new(0, 3)
+runtimeState.uiListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+runtimeState.uiListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+runtimeState.uiListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+runtimeState.uiListLayout.Parent = runtimeState.parent17
+
+runtimeState.textBox = Instance.new("TextBox")
+
+runtimeState.textBox.Size = UDim2.new(1, -65, 0, 35)
+runtimeState.textBox.Position = UDim2.new(0, 5, 1, -40)
+runtimeState.textBox.PlaceholderText = "Message..."
+runtimeState.textBox.Text = ""
+runtimeState.textBox.TextSize = 12
+runtimeState.textBox.TextColor3 = Color3.new(1, 1, 1)
+runtimeState.textBox.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+runtimeState.textBox.BorderSizePixel = 0
+runtimeState.textBox.ClearTextOnFocus = false
+runtimeState.textBox.Parent = runtimeState.parent16
+
+runtimeState.sendButton = Instance.new("TextButton")
+
+runtimeState.sendButton.Size = UDim2.new(0, 55, 0, 35)
+runtimeState.sendButton.Position = UDim2.new(1, -60, 1, -40)
+runtimeState.sendButton.Text = "Send"
+runtimeState.sendButton.TextSize = 12
+runtimeState.sendButton.TextColor3 = Color3.new(1, 1, 1)
+runtimeState.sendButton.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+runtimeState.sendButton.BorderSizePixel = 0
+runtimeState.sendButton.Parent = runtimeState.parent16
+showNotification = function(title, message, duration)
+    runtimeState.StarterGui:SetCore("SendNotification", {
+        Title = title,
+        Text = message,
+        Duration = duration or 5,
+    })
+end
+
+runtimeState.isInterfacePaused = false
+
+runtimeState.parent18 = Instance.new("TextButton")
+
+runtimeState.parent18.Size = UDim2.new(0, 40, 0, 39)
+runtimeState.parent18.Position = UDim2.new(0.5, 215, 0, 10)
+runtimeState.parent18.Text = "⏸"
+runtimeState.parent18.TextSize = 16
+runtimeState.parent18.Font = Enum.Font.GothamBold
+runtimeState.parent18.TextColor3 = Color3.fromRGB(255, 215, 0)
+runtimeState.parent18.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+runtimeState.parent18.BackgroundTransparency = 0.25
+runtimeState.parent18.BorderSizePixel = 1
+runtimeState.parent18.Parent = runtimeState.zlChat
+
+runtimeState.uiCorner3 = Instance.new("UICorner")
+
+runtimeState.uiCorner3.CornerRadius = UDim.new(0, 30)
+runtimeState.uiCorner3.Parent = runtimeState.parent18
+
+runtimeState.parent18.MouseButton1Click:Connect(function()
+    runtimeState.isInterfacePaused = not runtimeState.isInterfacePaused
+
+    local text = runtimeState.isInterfacePaused and "▶"
+
+    runtimeState.parent18.Text = text or "⏸"
+    runtimeState.parent18.TextColor3 = runtimeState.isInterfacePaused
+            and Color3.fromRGB(100, 255, 100)
+        or Color3.fromRGB(255, 215, 0)
+
+    if not runtimeState.isInterfacePaused then
+        task.spawn(function()
+            if runtimeState.isPvpFinderOpen and updatePlayersListIncremental then
+                updatePlayersListIncremental()
+            end
+
+            if runtimeState.isTradeFinderOpen and updateTradePlayersListIncremental then
+                updateTradePlayersListIncremental()
+            end
+        end)
+    end
+end)
+
+runtimeState.aquaticSettings = {
+    Aquatic = "rbxassetid://100987404805977",
+    ["Bunny Basket"] = "rbxassetid://103854752453800",
+    Candy = "rbxassetid://95295980395057",
+    Christmas = "rbxassetid://82581266228221",
+    Cursed = "rbxassetid://103442397385310",
+    Cyber = "rbxassetid://70704569365791",
+    Diamond = "rbxassetid://129081602059395",
+    Divine = "rbxassetid://123619895457714",
+    Easter = "rbxassetid://101004973484528",
+    Galaxy = "rbxassetid://106862562813227",
+    Gingerbread = "rbxassetid://85315107374050",
+    Gold = "rbxassetid://80252148814852",
+    Halloween = "rbxassetid://78069578479722",
+    Headless = "rbxassetid://127794717088326",
+    ["John Pork"] = "rbxassetid://103526057900666",
+    Lava = "rbxassetid://97577086368828",
+    Lucky = "rbxassetid://99633507283702",
+    Meowl = "rbxassetid://106055459107464",
+    ["Pot of Gold"] = "rbxassetid://104285709377050",
+    Radioactive = "rbxassetid://102411245785930",
+    Rainbow = "rbxassetid://131742943178952",
+    Octo = "rbxassetid://117203223532989",
+    Rose = "rbxassetid://87697470314885",
+    Skibidi = "rbxassetid://115813831981880",
+    Spyder = "rbxassetid://119443420474301",
+    Strawberry = "rbxassetid://121254385285365",
+    Summer = "rbxassetid://121389162032475",
+    Taco = "rbxassetid://109613830616820",
+    Valentines = "rbxassetid://72064872429166",
+    YinYang = "rbxassetid://123280721293513",
+}
+runtimeState.skinsSettings = {
+    skins = nil,
+    timestamp = 0,
+}
+
+runtimeState.saveOwnedSkinCache = function(skins)
+    if not writefile then
+        return
+    end
+
+    pcall(function()
+        writefile("ZLChat_Skins.txt", HttpService:JSONEncode(skins))
+    end)
+end
+runtimeState.loadOwnedSkinCache = function()
+    if not readfile or not isfile then
+        return nil
+    end
+
+    local ok5, result22 = pcall(function()
+        if isfile("ZLChat_Skins.txt") then
+            return HttpService:JSONDecode(readfile("ZLChat_Skins.txt"))
+        end
+
+        return nil
+    end)
+
+    if not ok5 or type(result22) ~= "table" then
+        return nil
+    end
+
+    return result22
+end
+runtimeState.prepareSettingsForSkinScan = function()
+    local PlayerGui = LocalPlayer:FindFirstChild("PlayerGui")
+
+    if not PlayerGui then
+        return false
+    end
+
+    local Settings = PlayerGui:FindFirstChild("Settings")
+
+    if not Settings then
+        return false
+    end
+
+    local Settings2 = Settings:FindFirstChild("Settings")
+
+    if not Settings2 then
+        return false
+    end
+
+    local Header = Settings2:FindFirstChild("Header")
+
+    if not Header then
+        return false
+    end
+
+    local Close = Header:FindFirstChild("Close")
+
+    if not Close then
+        return false
+    end
+
+    pcall(function()
+        firesignal(Close.MouseButton1Click)
+    end)
+    pcall(function()
+        firesignal(Close.Activated)
+    end)
+
+    return true
+end
+runtimeState.scanOwnedSkinButtons = function(container)
+    local entries4 = {}
+    local entries5 = {}
+
+    for _5, descendant in ipairs(container:GetDescendants()) do
+        if descendant:IsA("ImageButton") then
+            if runtimeState.aquaticSettings[descendant.Name] and not entries5[descendant.Name] then
+                entries5[descendant.Name] = true
+
+                local Locked = descendant:FindFirstChild("Locked", true)
+
+                if Locked == nil or Locked.Visible ~= true then
+                    table.insert(entries4, {
+                        name = descendant.Name,
+                        image = runtimeState.aquaticSettings[descendant.Name],
+                    })
+                end
+            end
+        end
+    end
+
+    return entries4
+end
+
+getPlayerOwnedSkinsFromGUI = function(forceRefresh)
+    if
+        not forceRefresh
+        and runtimeState.skinsSettings.skins
+        and tick() - runtimeState.skinsSettings.timestamp < 300
+    then
+        return runtimeState.skinsSettings.skins
+    end
+
+    if not forceRefresh and not runtimeState.skinsSettings.skins then
+        local skins2 = runtimeState.loadOwnedSkinCache()
+
+        if skins2 then
+            print("[Skins] Cargando desde archivo: " .. #skins2 .. " skins")
+            runtimeState.skinsSettings.skins = skins2
+            runtimeState.skinsSettings.timestamp = tick()
+
+            return skins2
+        end
+    end
+
+    local PlayerGui2 = LocalPlayer:FindFirstChild("PlayerGui")
+
+    if not PlayerGui2 then
+        return {}
+    end
+
+    local Settings3 = PlayerGui2:FindFirstChild("Settings")
+
+    if not Settings3 then
+        warn("[Skins] Settings no encontrado")
+
+        return {}
+    end
+
+    local Settings22 = Settings3:FindFirstChild("Settings")
+
+    if not Settings22 then
+        warn("[Skins] Settings.Settings no encontrado")
+
+        return {}
+    end
+
+    local isEnabled5 = false
+    local result222, result23, result24 = ipairs(Settings22:GetDescendants())
+    local generalizedIterator = createGeneralizedIterator(result222, result23, result24)
+
+    while true do
+        local result25 = table.pack(generalizedIterator())
+
+        if not result25[1] then
+            break
+        end
+
+        local result26 = result25[3]
+
+        if result26:IsA("ImageButton") and runtimeState.aquaticSettings[result26.Name] then
+            isEnabled5 = true
+
+            break
+        end
+    end
+
+    local skins3
+
+    if isEnabled5 then
+        skins3 = runtimeState.scanOwnedSkinButtons(Settings22)
+    else
+        local Visible = Settings22.Visible
+        local Position = Settings22.Position
+        local BackgroundTransparency = Settings22.BackgroundTransparency
+
+        pcall(function()
+            Settings22.Position = UDim2.new(0, 0, 0, -10000)
+            Settings22.BackgroundTransparency = 1
+        end)
+
+        local entries6 = {}
+        local result27, result28, result29 = ipairs(Settings22:GetDescendants())
+
+        for _6, value7 in result27, result28, result29 do
+            if value7:IsA("GuiObject") and value7.Visible then
+                pcall(function()
+                    entries6[value7] = true
+                    value7.Visible = false
+                end)
+            end
+        end
+
+        if not Visible then
+            runtimeState.prepareSettingsForSkinScan()
+
+            local counter3 = 0
+
+            while counter3 < 0.01 do
+                local counter4 = 0
+                local result30, result31, result32 = ipairs(Settings22:GetDescendants())
+
+                for _7, value8 in result30, result31, result32 do
+                    if value8:IsA("ImageButton") and runtimeState.aquaticSettings[value8.Name] then
+                        counter4 += 1
+                    end
+                end
+
+                if counter4 >= 5 then
+                    break
+                end
+
+                task.wait(0.02)
+                counter3 += 0.01
+            end
+        end
+
+        skins3 = runtimeState.scanOwnedSkinButtons(Settings22)
+
+        if not Visible then
+            runtimeState.prepareSettingsForSkinScan()
+        end
+
+        pcall(function()
+            Settings22.Position = Position
+            Settings22.BackgroundTransparency = BackgroundTransparency
+        end)
+
+        local result33, result34, result35 = pairs(entries6)
+
+        for index in result33, result34, result35 do
+            if index and index.Parent then
+                pcall(function()
+                    index.Visible = true
+                end)
+            end
+        end
+    end
+
+    runtimeState.skinsSettings.skins = skins3
+    runtimeState.skinsSettings.timestamp = tick()
+    runtimeState.saveOwnedSkinCache(skins3)
+
+    return skins3
+end
+
+task.spawn(function()
+    task.wait(0.1)
+    pcall(function()
+        getPlayerOwnedSkinsFromGUI()
+    end)
+end)
+
+runtimeState.collectOwnedGear = function()
+    local entries7 = {}
+    local entries8 = {}
+    local santaSSleighSettings = {
+        ["Santa's Sleigh"] = "rbxassetid://106575011463424",
+        ["Cupid's Wings"] = "rbxassetid://125592127726740",
+        ["Witch's Broom"] = "rbxassetid://118466141203194",
+        Waverider = "rbxassetid://125399512921257",
+        ["Radioactive Airstrike"] = "rbxassetid://73753077277254",
+        ["Yin Yang Lamp"] = "rbxassetid://106398585307279",
+        ["Demon's Head"] = "rbxassetid://98312790037177",
+        ["Lava Blaster"] = "rbxassetid://204508521",
+        ["Blackhole Bomb"] = "rbxassetid://27295735",
+    }
+    local Backpack = LocalPlayer:FindFirstChild("Backpack")
+
+    if Backpack then
+        for _8, child in ipairs(Backpack:GetChildren()) do
+            local Name2 = child.Name
+
+            if child:IsA("Tool") and santaSSleighSettings[Name2] and not entries8[Name2] then
+                entries8[Name2] = true
+                table.insert(entries7, {
+                    name = Name2,
+                    image = santaSSleighSettings[Name2],
+                    type = "gear",
+                })
+            end
+        end
+    else
+        print("⚠️ Backpack no encontrado")
+    end
+
+    local Character = LocalPlayer.Character
+
+    if Character then
+        for _9, child2 in ipairs(Character:GetChildren()) do
+            local Name22 = child2.Name
+
+            if child2:IsA("Tool") and santaSSleighSettings[Name22] and not entries8[Name22] then
+                entries8[Name22] = true
+                table.insert(entries7, {
+                    name = Name22,
+                    image = santaSSleighSettings[Name22],
+                    type = "gear",
+                })
+                print("✅ Gear encontrado (Character):", Name22)
+            end
+        end
+    end
+
+    print("📊 Gears poseídos:", #entries7)
+
+    return entries7
+end
+runtimeState.canPublishListing = function()
+    if not runtimeState.listingCooldownStartedAt then
+        return true, 0, 0
+    end
+
+    local offset2 = os.time() - runtimeState.listingCooldownStartedAt
+    local listingCooldownDuration = runtimeState.getListingCooldownDuration()
+
+    if offset2 < listingCooldownDuration then
+        return false,
+            math.floor((listingCooldownDuration - offset2) / 60),
+            (listingCooldownDuration - offset2) % 60
+    end
+
+    runtimeState.listingCooldownStartedAt = nil
+
+    return true, 0, 0
+end
+runtimeState.startListingCooldown = function()
+    runtimeState.listingCooldownStartedAt = os.time()
+
+    local listingCooldownDuration2 = runtimeState.getListingCooldownDuration()
+
+    task.delay(listingCooldownDuration2, function()
+        if runtimeState.listingCooldownStartedAt then
+            if listingCooldownDuration2 <= os.time() - runtimeState.listingCooldownStartedAt then
+                runtimeState.listingCooldownStartedAt = nil
+            end
+        end
+    end)
+end
+
+runtimeState.ballSettings = {
+    Ball = {
+        Display = "Ball",
+        Icon = "rbxassetid://140558017167121",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    Burger = {
+        Display = "Burger",
+        Icon = "rbxassetid://137182370107419",
+        Color = Color3.fromRGB(232, 163, 61),
+    },
+    ["Job Application"] = {
+        Display = "Job Application",
+        Icon = "rbxassetid://88671921613505",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    ["Raining Money"] = {
+        Display = "Raining Money",
+        Icon = "rbxassetid://84915251413289",
+        Color = Color3.fromRGB(71, 255, 86),
+    },
+    Sun = {
+        Display = "Sun",
+        Icon = "rbxassetid://129835149959879",
+        Color = Color3.fromRGB(255, 200, 0),
+    },
+    Bull = {
+        Display = "Bull",
+        Icon = "rbxassetid://97258838600234",
+        Color = Color3.fromRGB(171, 87, 57),
+    },
+    ["Spooky Skeleton"] = {
+        Display = "Spooky Skeleton",
+        Icon = "rbxassetid://91343515842591",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    ["Vampire Skeleton"] = {
+        Display = "Vampire Skeleton",
+        Icon = "rbxassetid://91371356306138",
+        Color = Color3.fromRGB(200, 16, 46),
+    },
+    ["Witch Skeleton"] = {
+        Display = "Witch Skeleton",
+        Icon = "rbxassetid://133356472546447",
+        Color = Color3.fromRGB(155, 77, 255),
+    },
+    Bee = {
+        Display = "Bee",
+        Icon = "rbxassetid://89703136913431",
+        Color = Color3.fromRGB(255, 255, 0),
+    },
+    ["Fire Bee"] = {
+        Display = "Fire Bee",
+        Icon = "rbxassetid://84904404144367",
+        Color = Color3.fromRGB(255, 105, 27),
+    },
+    ["Ice Bee"] = {
+        Display = "Ice Bee",
+        Icon = "rbxassetid://101102666494424",
+        Color = Color3.fromRGB(135, 229, 255),
+    },
+    ["Queen Bee"] = {
+        Display = "Queen Bee",
+        Icon = "rbxassetid://106126274341664",
+        Color = Color3.fromRGB(255, 255, 0),
+    },
+    Taco = {
+        Display = "Taco",
+        Icon = "rbxassetid://89041930759464",
+        Color = Color3.fromRGB(255, 222, 89),
+    },
+    Nyan = {
+        Display = "Nyan",
+        Icon = "rbxassetid://104229924295526",
+        Color = Color3.fromRGB(238, 89, 255),
+    },
+    Galactic = {
+        Display = "Galactic",
+        Icon = "rbxassetid://99181785766598",
+        Color = Color3.fromRGB(125, 89, 255),
+    },
+    Fireworks = {
+        Display = "Fireworks",
+        Icon = "rbxassetid://121100427764858",
+        Color = Color3.fromRGB(255, 40, 40),
+    },
+    Zombie = {
+        Display = "Zombie",
+        Icon = "rbxassetid://110723387483939",
+        Color = Color3.fromRGB(74, 255, 71),
+    },
+    Claws = {
+        Display = "Claws",
+        Icon = "rbxassetid://104964195846833",
+        Color = Color3.fromRGB(235, 57, 26),
+    },
+    Glitched = {
+        Display = "Glitched",
+        Icon = "rbxassetid://121332433272976",
+        Color = Color3.fromRGB(167, 94, 223),
+    },
+    Bubblegum = {
+        Display = "Bubblegum",
+        Icon = "rbxassetid://100601425541874",
+        Color = Color3.fromRGB(240, 88, 254),
+    },
+    Fire = {
+        Display = "Fire",
+        Icon = "rbxassetid://118283346037788",
+        Color = Color3.fromRGB(255, 170, 0),
+    },
+    Wet = {
+        Display = "Wet",
+        Icon = "rbxassetid://78474194088770",
+        Color = Color3.fromRGB(30, 130, 220),
+    },
+    Snowy = {
+        Display = "Snowy",
+        Icon = "rbxassetid://83627475909869",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    Cometstruck = {
+        Display = "Comet-struck",
+        Icon = "rbxassetid://127455440418221",
+        Color = Color3.fromRGB(175, 30, 220),
+    },
+    Explosive = {
+        Display = "Explosive",
+        Icon = "rbxassetid://97725744252608",
+        Color = Color3.fromRGB(255, 170, 0),
+    },
+    Disco = {
+        Display = "Disco",
+        Icon = "rbxassetid://82620342632406",
+        Color = Color3.fromRGB(232, 99, 255),
+    },
+    ["10B"] = {
+        Display = "10B",
+        Icon = "rbxassetid://134655415681926",
+        Color = Color3.fromRGB(255, 40, 40),
+    },
+    ["Shark Fin"] = {
+        Display = "Shark Fin",
+        Icon = "rbxassetid://104985313532149",
+        Color = Color3.fromRGB(30, 130, 220),
+    },
+    ["Matteo Hat"] = {
+        Display = "Matteo Hat",
+        Icon = "rbxassetid://115664804212096",
+        Color = Color3.fromRGB(255, 150, 29),
+    },
+    Brazil = {
+        Display = "Brazil",
+        Icon = "rbxassetid://75650816341229",
+        Color = Color3.fromRGB(0, 255, 0),
+    },
+    Sleepy = {
+        Display = "Sleepy",
+        Icon = "rbxassetid://115001117876534",
+        Color = Color3.fromRGB(39, 71, 255),
+    },
+    Lightning = {
+        Display = "Lightning",
+        Icon = "rbxassetid://139729696247144",
+        Color = Color3.fromRGB(0, 229, 255),
+    },
+    UFO = {
+        Display = "UFO",
+        Icon = "rbxassetid://110910518481052",
+        Color = Color3.fromRGB(0, 255, 0),
+    },
+    Spider = {
+        Display = "Spider",
+        Icon = "rbxassetid://117478971325696",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    Strawberry = {
+        Display = "Strawberry",
+        Icon = "rbxassetid://84731118566493",
+        Color = Color3.fromRGB(232, 38, 56),
+    },
+    Paint = {
+        Display = "Paint",
+        Icon = "rbxassetid://119591742504251",
+        Color = Color3.fromRGB(255, 200, 0),
+    },
+    Skeleton = {
+        Display = "Skeleton",
+        Icon = "rbxassetid://89591838221335",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    Sombrero = {
+        Display = "Sombrero",
+        Icon = "rbxassetid://95128039793845",
+        Color = Color3.fromRGB(250, 199, 17),
+    },
+    Tie = {
+        Display = "... (337 KB over)
