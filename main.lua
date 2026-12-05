@@ -10813,7 +10813,7 @@ do
 		end
 	end  -- LEAKED BY SLICED | discord.gg/pubmethod
 
-	local Test2, Frame5, sliced97, sample, send
+	local Test2, Frame5, sliced97, sample
 
 	do
 		do
@@ -11340,7 +11340,7 @@ do
 
 			do
 				local sliced98
-				Test2, sliced98 = slicedfn50("Test", 300, 214, "TEST SENDER")
+				Test2, sliced98 = slicedfn50("Test", 300, 214, "RIDDLE SAMPLES")
 				Test2.Visible = false
 				Test2.Parent = ScreenGui  -- LEAKED BY SLICED | discord.gg/pubmethod
 				local sliced99 = slicedfn51("X", sliced98)
@@ -11410,27 +11410,9 @@ do
 
 			sample = slicedfn51("SAMPLE", Frame6)
 			sample.Size = UDim2.new(0.4, -4, 1, 0)
-			send = slicedfn52("SEND", Frame6)
 		end  -- LEAKED BY SLICED | discord.gg/pubmethod
 	end
 
-	do
-		local sliced98
-
-		do
-			send.Size = UDim2.new(0.6, -4, 1, 0)
-			send.Position = UDim2.new(0.4, 4, 0, 0)
-			sliced98 = slicedfn49("", 10, tbl18.sub, gothamMedium, Enum.TextXAlignment.Left, Frame5)
-			sliced98.Size = UDim2.new(1, -4, 0, 14)
-			sliced98.LayoutOrder = 3
-
-			do  -- LEAKED BY SLICED | discord.gg/pubmethod
-				local sliced99 = slicedfn49("fires through the same handler as a real\nnotification - nothing leaves the client", 9, tbl18.sub, gothamMedium, Enum.TextXAlignment.Left, Frame5)
-				sliced99.Size = UDim2.new(1, -4, 0, 26)
-				sliced99.LayoutOrder = 4
-				sliced99.TextWrapped = true
-			end
-		end
 
 		local tbl19 = {
 			"Riddle: the candy mutation plus my age plus my name",
@@ -11485,51 +11467,6 @@ do
 			"Riddle: my hardest event",
 			"Riddle: the strongest brainrot",
 		}
-
-		local function slicedfn63(arg)  -- LEAKED BY SLICED | discord.gg/pubmethod
-			local fired = slicedfn32(arg)
-
-			if fired == "" then
-				sliced98.Text = "nothing to send"
-				sliced98.TextColor3 = tbl18.err
-				return
-			end
-
-			if not flag19 then
-				sliced98.Text = "AI is OFF - turn it on first"
-				sliced98.TextColor3 = tbl18.warn
-				return  -- LEAKED BY SLICED | discord.gg/pubmethod
-			end
-
-			if not flag20 and not sliced91 then
-				sliced98.Text = "LISTEN and AUTO LISTEN are both off"
-				sliced98.TextColor3 = tbl18.warn
-				return
-			end
-
-			if sliced93 and not flag22 and typeof(firesignal) == "function" then
-				local ok = pcall(firesignal, sliced93.OnClientEvent, fired, 5.5, "Sounds.Sfx.Blop", "Top", 2678001507)
-				sliced98.Text = ok and "fired: " .. fired or "firesignal failed"
-				sliced98.TextColor3 = ok and tbl18.ok or tbl18.err  -- LEAKED BY SLICED | discord.gg/pubmethod
-				if ok then
-					return
-				end
-			end
-
-			local ok = pcall(slicedfn58, fired, 5.5, "Sounds.Sfx.Blop", "Top", 2678001507)
-			sliced98.Text = ok and "local test: " .. fired or "handler error"
-			sliced98.TextColor3 = ok and tbl18.ok or tbl18.err
-		end
-
-		send.MouseButton1Click:Connect(function()
-			slicedfn63(sliced97.Text)  -- LEAKED BY SLICED | discord.gg/pubmethod
-		end)
-
-		sliced97.FocusLost:Connect(function(enterPressed)
-			if enterPressed then
-				slicedfn63(sliced97.Text)
-			end
-		end)
 
 		sample.MouseButton1Click:Connect(function()
 			sliced97.Text = tbl19[math.random(#tbl19)]
