@@ -9494,7 +9494,6 @@ do
 				"please wait before buying another brainrot",
 				"not enough honey",
 				"out of stock",
-				"trade has been completed",  -- LEAKED BY SLICED | discord.gg/pubmethod
 				"broke into your base",
 				"someone is stealing",
 				"event has started",
