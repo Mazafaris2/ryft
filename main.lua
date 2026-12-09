@@ -1,3 +1,7 @@
+--[[
+Leaked by /printed
+]]
+
 local runtimeState = {}
 
 local function createGeneralizedIterator(iteratorFunction, iteratorState, iteratorControl)
@@ -211,15 +215,8 @@ runtimeState.authenticateSocket = function()
             return
         end
 
-        if result and (result.type == "handshake_response" or result.type == "connected" or result.type == "auth_ok" or result.type == "authenticated") then
-            local success = true
-            if result.type == "handshake_response" and result.success == false then
-                success = false
-            end
-            if result.success == false then
-                success = false
-            end
-            if success then
+        if result and result.type == "handshake_response" then
+            if result.success then
                 print("✅ Éxito -autenticado")
                 isEnabled2 = true
                 runtimeState.isSocketAuthenticated = true
@@ -245,8 +242,11 @@ runtimeState.authenticateSocket = function()
                 signalConnection:Disconnect()
             end
         elseif result and result.type then
-            -- ignore early server notices while waiting for auth
-            print("⚠️ Respuesta durante handshake: " .. tostring(result.type))
+            print(
+                "⚠️ Respuesta inesperada tipo: "
+                    .. tostring(result.type)
+                    .. ", esperando handshake_response"
+            )
         else
             print("⚠️ Respuesta sin tipo: " .. tostring(result8):sub(1, 80))
         end
@@ -413,38 +413,11 @@ runtimeState.isPremiumMember = false
 runtimeState.premiumExpirationTime = 0
 
 runtimeState.getListingCooldownDuration = function()
-    -- server kicks aggressive spam; keep posts spaced
     if runtimeState.isPremiumMember then
-        return 2
+        return 30
     end
-    return 2
-end
 
-
-runtimeState.lastWsSendAt = 0
-runtimeState.minWsSendGap = 1.25 -- seconds between any outbound listing packets
-
-runtimeState.safeSocketSend = function(jsonPayload)
-    if not runtimeState.socketConnection or not runtimeState.isSocketConnected then
-        return false, "not connected"
-    end
-    local Send = runtimeState.socketConnection.Send or runtimeState.socketConnection.send
-    if not Send then
-        return false, "no send"
-    end
-    local now = tick()
-    local gap = runtimeState.minWsSendGap - (now - (runtimeState.lastWsSendAt or 0))
-    if gap > 0 then
-        task.wait(gap)
-    end
-    local ok, err = pcall(function()
-        Send(runtimeState.socketConnection, jsonPayload)
-    end)
-    runtimeState.lastWsSendAt = tick()
-    if not ok then
-        return false, err
-    end
-    return true
+    return 120
 end
 runtimeState.parseMembershipDuration = function(durationText)
     if durationText then
@@ -1061,104 +1034,6 @@ end
 
 runtimeState.isInterfacePaused = false
 
-runtimeState.isAutoPostActive = false
-runtimeState.autoPostAnimal = nil
-runtimeState.autoPostIsTrade = false
-runtimeState.autoPostTask = nil
-
-runtimeState.stopAutoPost = function()
-    runtimeState.isAutoPostActive = false
-    runtimeState.autoPostAnimal = nil
-    runtimeState.autoPostIsTrade = false
-    if runtimeState.autoPostButton and runtimeState.autoPostButton.Parent then
-        runtimeState.autoPostButton.Text = "⚡"
-        runtimeState.autoPostButton.TextColor3 = Color3.fromRGB(255, 200, 50)
-        runtimeState.autoPostButton.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-    end
-end
-
-runtimeState.startAutoPostLoop = function()
-    if runtimeState.autoPostTask then
-        return
-    end
-    runtimeState.autoPostTask = task.spawn(function()
-        -- skip immediate re-post if cooldown just started from manual post
-        task.wait(0.35)
-        while runtimeState.isAutoPostActive and runtimeState.autoPostAnimal do
-            if not runtimeState.isSocketConnected or not runtimeState.isSocketAuthenticated then
-                -- don't spam notifications while offline
-                task.wait(3)
-            else
-                local canPost, mins, secs = runtimeState.canPublishListing()
-                if not canPost then
-                    local waitSecs = (mins or 0) * 60 + (secs or 0)
-                    if waitSecs < 1 then
-                        waitSecs = 1
-                    end
-                    task.wait(math.min(waitSecs + 0.15, 2))
-                else
-                    local animalName = runtimeState.autoPostAnimal
-                    local isTrade = runtimeState.autoPostIsTrade
-
-                    local okSend = false
-                    if isTrade then
-                        okSend = sendAnimalToTradeAPI(animalName)
-                    else
-                        okSend = sendAnimalToPvPAPI(animalName)
-                    end
-
-                    if okSend ~= false then
-                        runtimeState.startListingCooldown()
-                        showNotification(
-                            "⚡ AutoPost",
-                            string.format("Reposted %s (%s)", tostring(animalName), isTrade and "Trade" or "PvP"),
-                            2
-                        )
-                    else
-                        showNotification("⚡ AutoPost", "Fallo al postear - reintentando", 2, true)
-                    end
-
-                    local cd = runtimeState.getListingCooldownDuration() or 2
-                    task.wait(math.max(cd, 2) + 0.25)
-                end
-            end
-        end
-        runtimeState.autoPostTask = nil
-    end)
-end
-
-runtimeState.toggleAutoPost = function(animalName, isTrade)
-    if runtimeState.isAutoPostActive then
-        runtimeState.stopAutoPost()
-        showNotification("⚡ AutoPost", "Detenido", 2)
-        return false
-    end
-
-    if not animalName or animalName == "" then
-        showNotification("⚡ AutoPost", "Selecciona un brainrot primero", 3, true)
-        return false
-    end
-
-    runtimeState.autoPostAnimal = animalName
-    runtimeState.autoPostIsTrade = isTrade and true or false
-    runtimeState.isAutoPostActive = true
-
-    if runtimeState.autoPostButton and runtimeState.autoPostButton.Parent then
-        runtimeState.autoPostButton.Text = "⏹"
-        runtimeState.autoPostButton.TextColor3 = Color3.fromRGB(255, 80, 80)
-        runtimeState.autoPostButton.BackgroundColor3 = Color3.fromRGB(40, 10, 10)
-    end
-
-    showNotification(
-        "⚡ AutoPost ON",
-        string.format("%s · %s · se repite al acabar cooldown", tostring(animalName), isTrade and "Trade" or "PvP"),
-        4
-    )
-    runtimeState.startAutoPostLoop()
-    return true
-end
-
-
 runtimeState.parent18 = Instance.new("TextButton")
 
 runtimeState.parent18.Size = UDim2.new(0, 40, 0, 39)
@@ -1176,42 +1051,6 @@ runtimeState.uiCorner3 = Instance.new("UICorner")
 
 runtimeState.uiCorner3.CornerRadius = UDim.new(0, 30)
 runtimeState.uiCorner3.Parent = runtimeState.parent18
-
-runtimeState.autoPostButton = Instance.new("TextButton")
-runtimeState.autoPostButton.Size = UDim2.new(0, 40, 0, 39)
-runtimeState.autoPostButton.Position = UDim2.new(0.5, 260, 0, 10)
-runtimeState.autoPostButton.Text = "⚡"
-runtimeState.autoPostButton.TextSize = 18
-runtimeState.autoPostButton.Font = Enum.Font.GothamBold
-runtimeState.autoPostButton.TextColor3 = Color3.fromRGB(255, 200, 50)
-runtimeState.autoPostButton.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-runtimeState.autoPostButton.BackgroundTransparency = 0.25
-runtimeState.autoPostButton.BorderSizePixel = 1
-runtimeState.autoPostButton.Parent = runtimeState.zlChat
-
-runtimeState.uiCornerAutoPost = Instance.new("UICorner")
-runtimeState.uiCornerAutoPost.CornerRadius = UDim.new(0, 30)
-runtimeState.uiCornerAutoPost.Parent = runtimeState.autoPostButton
-
-runtimeState.autoPostButton.MouseButton1Click:Connect(function()
-    if runtimeState.isAutoPostActive then
-        runtimeState.stopAutoPost()
-        showNotification("⚡ AutoPost", "Detenido", 2)
-        return
-    end
-
-    -- Without a locked animal, wait for next manual post to arm it
-    if not runtimeState.autoPostAnimal then
-        runtimeState.isAutoPostActive = true
-        runtimeState.autoPostButton.Text = "⏹"
-        runtimeState.autoPostButton.TextColor3 = Color3.fromRGB(255, 80, 80)
-        runtimeState.autoPostButton.BackgroundColor3 = Color3.fromRGB(40, 10, 10)
-        showNotification("⚡ AutoPost", "Activo — postea un brainrot y se repetirá solo", 4)
-        return
-    end
-
-    runtimeState.toggleAutoPost(runtimeState.autoPostAnimal, runtimeState.autoPostIsTrade)
-end)
 
 runtimeState.parent18.MouseButton1Click:Connect(function()
     runtimeState.isInterfacePaused = not runtimeState.isInterfacePaused
@@ -1526,4 +1365,275 @@ runtimeState.collectOwnedGear = function()
         ["Yin Yang Lamp"] = "rbxassetid://106398585307279",
         ["Demon's Head"] = "rbxassetid://98312790037177",
         ["Lava Blaster"] = "rbxassetid://204508521",
-        ["Blackhole Bomb"] = "rbxasseti... (361 KB over)
+        ["Blackhole Bomb"] = "rbxassetid://27295735",
+    }
+    local Backpack = LocalPlayer:FindFirstChild("Backpack")
+
+    if Backpack then
+        for _8, child in ipairs(Backpack:GetChildren()) do
+            local Name2 = child.Name
+
+            if child:IsA("Tool") and santaSSleighSettings[Name2] and not entries8[Name2] then
+                entries8[Name2] = true
+                table.insert(entries7, {
+                    name = Name2,
+                    image = santaSSleighSettings[Name2],
+                    type = "gear",
+                })
+            end
+        end
+    else
+        print("⚠️ Backpack no encontrado")
+    end
+
+    local Character = LocalPlayer.Character
+
+    if Character then
+        for _9, child2 in ipairs(Character:GetChildren()) do
+            local Name22 = child2.Name
+
+            if child2:IsA("Tool") and santaSSleighSettings[Name22] and not entries8[Name22] then
+                entries8[Name22] = true
+                table.insert(entries7, {
+                    name = Name22,
+                    image = santaSSleighSettings[Name22],
+                    type = "gear",
+                })
+                print("✅ Gear encontrado (Character):", Name22)
+            end
+        end
+    end
+
+    print("📊 Gears poseídos:", #entries7)
+
+    return entries7
+end
+runtimeState.canPublishListing = function()
+    -- Cooldown entfernt: man kann immer sofort wieder hinzufuegen
+    return true, 0, 0
+end
+runtimeState.startListingCooldown = function()
+    -- Cooldown entfernt: startet keinen Timer mehr
+    runtimeState.listingCooldownStartedAt = nil
+end
+
+runtimeState.ballSettings = {
+    Ball = {
+        Display = "Ball",
+        Icon = "rbxassetid://140558017167121",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    Burger = {
+        Display = "Burger",
+        Icon = "rbxassetid://137182370107419",
+        Color = Color3.fromRGB(232, 163, 61),
+    },
+    ["Job Application"] = {
+        Display = "Job Application",
+        Icon = "rbxassetid://88671921613505",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    ["Raining Money"] = {
+        Display = "Raining Money",
+        Icon = "rbxassetid://84915251413289",
+        Color = Color3.fromRGB(71, 255, 86),
+    },
+    Sun = {
+        Display = "Sun",
+        Icon = "rbxassetid://129835149959879",
+        Color = Color3.fromRGB(255, 200, 0),
+    },
+    Bull = {
+        Display = "Bull",
+        Icon = "rbxassetid://97258838600234",
+        Color = Color3.fromRGB(171, 87, 57),
+    },
+    ["Spooky Skeleton"] = {
+        Display = "Spooky Skeleton",
+        Icon = "rbxassetid://91343515842591",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    ["Vampire Skeleton"] = {
+        Display = "Vampire Skeleton",
+        Icon = "rbxassetid://91371356306138",
+        Color = Color3.fromRGB(200, 16, 46),
+    },
+    ["Witch Skeleton"] = {
+        Display = "Witch Skeleton",
+        Icon = "rbxassetid://133356472546447",
+        Color = Color3.fromRGB(155, 77, 255),
+    },
+    Bee = {
+        Display = "Bee",
+        Icon = "rbxassetid://89703136913431",
+        Color = Color3.fromRGB(255, 255, 0),
+    },
+    ["Fire Bee"] = {
+        Display = "Fire Bee",
+        Icon = "rbxassetid://84904404144367",
+        Color = Color3.fromRGB(255, 105, 27),
+    },
+    ["Ice Bee"] = {
+        Display = "Ice Bee",
+        Icon = "rbxassetid://101102666494424",
+        Color = Color3.fromRGB(135, 229, 255),
+    },
+    ["Queen Bee"] = {
+        Display = "Queen Bee",
+        Icon = "rbxassetid://106126274341664",
+        Color = Color3.fromRGB(255, 255, 0),
+    },
+    Taco = {
+        Display = "Taco",
+        Icon = "rbxassetid://89041930759464",
+        Color = Color3.fromRGB(255, 222, 89),
+    },
+    Nyan = {
+        Display = "Nyan",
+        Icon = "rbxassetid://104229924295526",
+        Color = Color3.fromRGB(238, 89, 255),
+    },
+    Galactic = {
+        Display = "Galactic",
+        Icon = "rbxassetid://99181785766598",
+        Color = Color3.fromRGB(125, 89, 255),
+    },
+    Fireworks = {
+        Display = "Fireworks",
+        Icon = "rbxassetid://121100427764858",
+        Color = Color3.fromRGB(255, 40, 40),
+    },
+    Zombie = {
+        Display = "Zombie",
+        Icon = "rbxassetid://110723387483939",
+        Color = Color3.fromRGB(74, 255, 71),
+    },
+    Claws = {
+        Display = "Claws",
+        Icon = "rbxassetid://104964195846833",
+        Color = Color3.fromRGB(235, 57, 26),
+    },
+    Glitched = {
+        Display = "Glitched",
+        Icon = "rbxassetid://121332433272976",
+        Color = Color3.fromRGB(167, 94, 223),
+    },
+    Bubblegum = {
+        Display = "Bubblegum",
+        Icon = "rbxassetid://100601425541874",
+        Color = Color3.fromRGB(240, 88, 254),
+    },
+    Fire = {
+        Display = "Fire",
+        Icon = "rbxassetid://118283346037788",
+        Color = Color3.fromRGB(255, 170, 0),
+    },
+    Wet = {
+        Display = "Wet",
+        Icon = "rbxassetid://78474194088770",
+        Color = Color3.fromRGB(30, 130, 220),
+    },
+    Snowy = {
+        Display = "Snowy",
+        Icon = "rbxassetid://83627475909869",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    Cometstruck = {
+        Display = "Comet-struck",
+        Icon = "rbxassetid://127455440418221",
+        Color = Color3.fromRGB(175, 30, 220),
+    },
+    Explosive = {
+        Display = "Explosive",
+        Icon = "rbxassetid://97725744252608",
+        Color = Color3.fromRGB(255, 170, 0),
+    },
+    Disco = {
+        Display = "Disco",
+        Icon = "rbxassetid://82620342632406",
+        Color = Color3.fromRGB(232, 99, 255),
+    },
+    ["10B"] = {
+        Display = "10B",
+        Icon = "rbxassetid://134655415681926",
+        Color = Color3.fromRGB(255, 40, 40),
+    },
+    ["Shark Fin"] = {
+        Display = "Shark Fin",
+        Icon = "rbxassetid://104985313532149",
+        Color = Color3.fromRGB(30, 130, 220),
+    },
+    ["Matteo Hat"] = {
+        Display = "Matteo Hat",
+        Icon = "rbxassetid://115664804212096",
+        Color = Color3.fromRGB(255, 150, 29),
+    },
+    Brazil = {
+        Display = "Brazil",
+        Icon = "rbxassetid://75650816341229",
+        Color = Color3.fromRGB(0, 255, 0),
+    },
+    Sleepy = {
+        Display = "Sleepy",
+        Icon = "rbxassetid://115001117876534",
+        Color = Color3.fromRGB(39, 71, 255),
+    },
+    Lightning = {
+        Display = "Lightning",
+        Icon = "rbxassetid://139729696247144",
+        Color = Color3.fromRGB(0, 229, 255),
+    },
+    UFO = {
+        Display = "UFO",
+        Icon = "rbxassetid://110910518481052",
+        Color = Color3.fromRGB(0, 255, 0),
+    },
+    Spider = {
+        Display = "Spider",
+        Icon = "rbxassetid://117478971325696",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    Strawberry = {
+        Display = "Strawberry",
+        Icon = "rbxassetid://84731118566493",
+        Color = Color3.fromRGB(232, 38, 56),
+    },
+    Paint = {
+        Display = "Paint",
+        Icon = "rbxassetid://119591742504251",
+        Color = Color3.fromRGB(255, 200, 0),
+    },
+    Skeleton = {
+        Display = "Skeleton",
+        Icon = "rbxassetid://89591838221335",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    Sombrero = {
+        Display = "Sombrero",
+        Icon = "rbxassetid://95128039793845",
+        Color = Color3.fromRGB(250, 199, 17),
+    },
+    Tie = {
+        Display = "Tie",
+        Icon = "rbxassetid://103610037004911",
+        Color = Color3.fromRGB(255, 0, 0),
+    },
+    ["Witch Hat"] = {
+        Display = "Witch Hat",
+        Icon = "rbxassetid://123964048606874",
+        Color = Color3.fromRGB(127, 81, 207),
+    },
+    Indonesia = {
+        Display = "Indonesia",
+        Icon = "rbxassetid://93350414974589",
+        Color = Color3.fromRGB(251, 61, 41),
+    },
+    Meowl = {
+        Display = "Meowl",
+        Icon = "rbxassetid://114748221761549",
+        Color = Color3.fromRGB(255, 255, 255),
+    },
+    ["RIP Gravestone"] = {
+        Display = "RIP Gravestone",
+        Icon = "rbxassetid://123115843719383",
+        Color = Color3.from... (336 KB over)
